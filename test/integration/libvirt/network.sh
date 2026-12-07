@@ -37,6 +37,19 @@ dbf_integration_write_network_xml() {
 EOF
 }
 
+# Reserve a VM's current DHCP address for its MAC. Ubuntu native-networkd
+# fixtures reboot from netplan into plain systemd-networkd, which may send a
+# different DHCP client identifier; without a reservation dnsmasq can then hand
+# out a new address and the harness loses the VM.
+dbf_integration_pin_dhcp_lease() {
+  local mac=$1
+  local ip=$2
+
+  virsh_system net-update "$NETWORK_NAME" add ip-dhcp-host \
+    "<host mac='$mac' ip='$ip'/>" --live --config >/dev/null ||
+    fail "failed to reserve DHCP address $ip for $mac on $NETWORK_NAME"
+}
+
 dbf_integration_is_retryable_network_error() {
   local log_file=$1
 
