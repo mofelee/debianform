@@ -189,6 +189,7 @@ prepare_native_networkd() {
   local boot_id deadline current
   boot_id="$(ssh_vm cat /proc/sys/kernel/random/boot_id)"
   log "preparing explicit native-networkd Ubuntu fixture"
+  dbf_integration_pin_dhcp_lease "$MAC_ADDRESS" "$VM_IP"
   ssh_vm 'set -eu
 iface="$(ip -o route show default | awk "NR == 1 { print \$5 }")"
 test -n "$iface"

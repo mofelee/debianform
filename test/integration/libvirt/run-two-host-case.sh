@@ -206,6 +206,11 @@ prepare_native_networkd_host() {
   local boot_id deadline current
   boot_id="$(ssh_host "$alias" cat /proc/sys/kernel/random/boot_id)"
   log "preparing explicit native-networkd Ubuntu fixture on $alias"
+  case "$alias" in
+    wg-a) dbf_integration_pin_dhcp_lease "$VM_A_MAC" "$VM_A_IP" ;;
+    wg-b) dbf_integration_pin_dhcp_lease "$VM_B_MAC" "$VM_B_IP" ;;
+    *) fail "unknown host alias $alias" ;;
+  esac
   ssh_host "$alias" 'set -eu
 iface="$(ip -o route show default | awk "NR == 1 { print \$5 }")"
 test -n "$iface"

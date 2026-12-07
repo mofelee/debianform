@@ -57,7 +57,6 @@ component "bird_stack" {
   services {
     service "ssh" {
       package = "openssh-server"
-      enabled = true
       state   = "running"
     }
   }
