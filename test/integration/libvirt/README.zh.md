@@ -71,6 +71,7 @@ make test-integration-layout
 | `DBF_INTEGRATION_ARTIFACT_DIR` | 失败诊断产物目录。 |
 | `DBF_INTEGRATION_IMAGE_CACHE` | 所选 cloud image 的缓存目录。 |
 | `DBF_INTEGRATION_DISABLE_KVM=1` | 强制使用 QEMU 软件模拟。 |
+| `DBF_INTEGRATION_APT_MIRROR_BASE=https://mirrors.aliyun.com` | apt-source 用例改用该镜像站，而不是 Debian/Ubuntu 官方源；镜像需提供 `debian/`、`debian-security/` 和 `ubuntu/` 路径。 |
 | `DBF_LIBVIRT_URI` / `LIBVIRT_DEFAULT_URI` | Libvirt URI。单、双、三 host case 可在 hypervisor 上创建 VM 产物，从而支持远端 `qemu+ssh://...`。 |
 | `DBF_INTEGRATION_HYPERVISOR` | 无法从 URI 推断时，用于远端 libvirt 文件系统的 SSH host。 |
 | `DBF_INTEGRATION_POOL` | 远端 VM 产物使用的 libvirt storage pool，默认 `vm`。 |
