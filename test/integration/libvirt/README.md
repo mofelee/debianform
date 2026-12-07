@@ -78,6 +78,7 @@ Useful environment variables:
 | `DBF_INTEGRATION_ARTIFACT_DIR` | Directory for failure diagnostics. |
 | `DBF_INTEGRATION_IMAGE_CACHE` | Cache directory for the selected cloud image. |
 | `DBF_INTEGRATION_DISABLE_KVM=1` | Force QEMU software emulation. |
+| `DBF_INTEGRATION_APT_MIRROR_BASE=https://mirrors.aliyun.com` | Use this mirror host for the apt-source case instead of the official Debian/Ubuntu mirrors; it must serve `debian/`, `debian-security/` and `ubuntu/`. |
 | `DBF_LIBVIRT_URI` / `LIBVIRT_DEFAULT_URI` | Libvirt URI. Single-, two-, and three-host cases support remote `qemu+ssh://...` by creating VM assets on the hypervisor. |
 | `DBF_INTEGRATION_HYPERVISOR` | SSH host for the remote libvirt filesystem when it cannot be inferred from the URI. |
 | `DBF_INTEGRATION_POOL` | Libvirt storage pool used for remote VM assets, default `vm`. |

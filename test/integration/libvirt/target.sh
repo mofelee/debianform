@@ -14,8 +14,8 @@ dbf_integration_resolve_target() {
       DBF_INTEGRATION_TARGET_CHECKSUM_FILE="SHA512SUMS"
       DBF_INTEGRATION_TARGET_CHECKSUM_ALGORITHM="sha512"
       DBF_INTEGRATION_TARGET_APT_SOURCE_PATH="/etc/apt/sources.list.d/debian.sources"
-      DBF_INTEGRATION_TARGET_APT_MIRROR="https://mirrors.aliyun.com/debian/"
-      DBF_INTEGRATION_TARGET_APT_SECURITY_MIRROR="https://mirrors.aliyun.com/debian-security/"
+      DBF_INTEGRATION_TARGET_APT_MIRROR="https://deb.debian.org/debian/"
+      DBF_INTEGRATION_TARGET_APT_SECURITY_MIRROR="https://security.debian.org/debian-security/"
       DBF_INTEGRATION_TARGET_APT_COMPONENTS="main contrib non-free non-free-firmware"
       ;;
     debian-13)
@@ -28,8 +28,8 @@ dbf_integration_resolve_target() {
       DBF_INTEGRATION_TARGET_CHECKSUM_FILE="SHA512SUMS"
       DBF_INTEGRATION_TARGET_CHECKSUM_ALGORITHM="sha512"
       DBF_INTEGRATION_TARGET_APT_SOURCE_PATH="/etc/apt/sources.list.d/debian.sources"
-      DBF_INTEGRATION_TARGET_APT_MIRROR="https://mirrors.aliyun.com/debian/"
-      DBF_INTEGRATION_TARGET_APT_SECURITY_MIRROR="https://mirrors.aliyun.com/debian-security/"
+      DBF_INTEGRATION_TARGET_APT_MIRROR="https://deb.debian.org/debian/"
+      DBF_INTEGRATION_TARGET_APT_SECURITY_MIRROR="https://security.debian.org/debian-security/"
       DBF_INTEGRATION_TARGET_APT_COMPONENTS="main contrib non-free non-free-firmware"
       ;;
     ubuntu-24.04)
@@ -42,8 +42,8 @@ dbf_integration_resolve_target() {
       DBF_INTEGRATION_TARGET_CHECKSUM_FILE="SHA256SUMS"
       DBF_INTEGRATION_TARGET_CHECKSUM_ALGORITHM="sha256"
       DBF_INTEGRATION_TARGET_APT_SOURCE_PATH="/etc/apt/sources.list.d/ubuntu.sources"
-      DBF_INTEGRATION_TARGET_APT_MIRROR="https://mirrors.aliyun.com/ubuntu/"
-      DBF_INTEGRATION_TARGET_APT_SECURITY_MIRROR="https://mirrors.aliyun.com/ubuntu/"
+      DBF_INTEGRATION_TARGET_APT_MIRROR="https://archive.ubuntu.com/ubuntu/"
+      DBF_INTEGRATION_TARGET_APT_SECURITY_MIRROR="https://security.ubuntu.com/ubuntu/"
       DBF_INTEGRATION_TARGET_APT_COMPONENTS="main restricted universe multiverse"
       ;;
     ubuntu-26.04)
@@ -65,6 +65,19 @@ dbf_integration_resolve_target() {
       return 1
       ;;
   esac
+
+  # Optional mirror host for every target, e.g. https://mirrors.aliyun.com.
+  # It must serve the standard debian/, debian-security/ and ubuntu/ paths.
+  if [[ -n "${DBF_INTEGRATION_APT_MIRROR_BASE:-}" ]]; then
+    local mirror_base="${DBF_INTEGRATION_APT_MIRROR_BASE%/}"
+    if [[ "$DBF_INTEGRATION_TARGET_DISTRIBUTION" == "debian" ]]; then
+      DBF_INTEGRATION_TARGET_APT_MIRROR="$mirror_base/debian/"
+      DBF_INTEGRATION_TARGET_APT_SECURITY_MIRROR="$mirror_base/debian-security/"
+    else
+      DBF_INTEGRATION_TARGET_APT_MIRROR="$mirror_base/ubuntu/"
+      DBF_INTEGRATION_TARGET_APT_SECURITY_MIRROR="$mirror_base/ubuntu/"
+    fi
+  fi
 
   DBF_INTEGRATION_TARGET="$target"
   DBF_INTEGRATION_TARGET_SLUG="${DBF_INTEGRATION_TARGET_DISTRIBUTION}${DBF_INTEGRATION_TARGET_VERSION//./-}"
