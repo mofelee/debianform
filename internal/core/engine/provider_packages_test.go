@@ -42,6 +42,32 @@ func TestNativeProviderPackageInstallRefreshesMissingAPTCache(t *testing.T) {
 	}
 }
 
+func TestNativeProviderPackageInstallRefreshesStaleAPTCache(t *testing.T) {
+	node := graph.Node{
+		Address: "host.server1.packages.install[\"apache2\"]",
+		Host:    "server1",
+		Kind:    "package",
+		Desired: map[string]any{
+			"name":   "apache2",
+			"ensure": "present",
+		},
+	}
+	runner := &recordingRunner{outputs: []Result{{Stdout: ""}, {Stdout: "package\tapache2\n"}}}
+	provider := NewNativeProvider(runner)
+
+	if _, err := provider.Apply(context.Background(), Step{Node: node, Action: ActionCreate}); err != nil {
+		t.Fatal(err)
+	}
+	applied := runner.scripts[0]
+	probe := "elif ! apt-get install -y --download-only 'apache2' >/dev/null 2>&1; then\n  apt-get update\nfi"
+	if !strings.Contains(applied, probe) {
+		t.Fatalf("package install script should refresh apt cache when archives cannot be fetched:\n%s", applied)
+	}
+	if strings.Index(applied, probe) > strings.Index(applied, "--force-confold install -y 'apache2'") {
+		t.Fatalf("download probe should run before install:\n%s", applied)
+	}
+}
+
 func TestNativeProviderPackageConffilePolicyCommands(t *testing.T) {
 	tests := []struct {
 		policy string

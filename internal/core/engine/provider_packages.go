@@ -51,8 +51,13 @@ func (p NativeProvider) applyPackage(ctx context.Context, step Step) (map[string
 	if ensureAbsent(step.Node) || step.Action == ActionDelete {
 		lines = append(lines, "apt-get remove -y "+shellQuote(name))
 	} else {
+		// Refresh the apt index when the package is unknown, or when its
+		// archives cannot be fetched: a stale index (for example from a cloud
+		// image) still names versions the mirror has since removed (404).
 		lines = append(lines,
 			"if ! apt-cache policy "+shellQuote(name)+" | awk '$1 == \"Candidate:\" && $2 != \"(none)\" { found = 1 } END { exit found ? 0 : 1 }'; then",
+			"  apt-get update",
+			"elif ! apt-get install -y --download-only "+shellQuote(name)+" >/dev/null 2>&1; then",
 			"  apt-get update",
 			"fi",
 		)
