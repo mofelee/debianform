@@ -6,8 +6,8 @@ toolchain go1.26.11
 
 require (
 	github.com/alecthomas/chroma/v2 v2.27.0
-	github.com/hashicorp/hcl/v2 v2.25.0
-	github.com/zclconf/go-cty v1.20.0
+	github.com/hashicorp/hcl/v2 v2.26.0
+	github.com/zclconf/go-cty v1.20.1
 	golang.org/x/sync v0.25.0
 )
 
