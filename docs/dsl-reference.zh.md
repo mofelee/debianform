@@ -265,8 +265,7 @@ host "variable_object_example" {
 
 顶层 variable 外部值来源、优先级和 sensitive 运行时来源见 [CLI 手册](cli.zh.md#通用配置选择)。
 
-普通表达式支持 `path.module`、`local.<name>`、`var.<name>`，以及 `file()`、
-`templatefile()`、`jsonencode()`、`toset()`。在 `profile` 或 `host` 覆盖导入内容时，
+普通表达式支持 `path.module`、`local.<name>`、`var.<name>`，以及[函数](#函数)中列出的函数。在 `profile` 或 `host` 覆盖导入内容时，
 可用 `force()` 覆盖 list，`before()` / `after()` 调整 list 合并顺序，`unset()` 移除
 map/object 字段。
 
@@ -320,6 +319,83 @@ host "force_example" {
   }
 }
 ```
+
+### 函数
+
+| 函数 | 普通表达式 | `templatefile()` 模板 | `validation` condition | `assert` condition |
+| --- | --- | --- | --- | --- |
+| `contains` | 是 | 是 | 是 | 是 |
+| `merge`、`concat`、`length`、`keys`、`values`、`flatten`、`distinct`、`sort` | 是 | 是 | 是 | 否 |
+| `join`、`split`、`format`、`replace`、`trimspace` | 是 | 是 | 是 | 否 |
+| `cidrhost`、`cidrnetmask`、`cidrsubnet` | 是 | 是 | 是 | 否 |
+| `toset` | 是 | 是 | 是 | 否 |
+| `jsonencode` | 是 | 是 | 否 | 否 |
+| `file`、`templatefile` | 是 | 否 | 否 | 否 |
+| `startswith`、`endswith`、`alltrue`、`anytrue`、`regex`、`can`、`tostring`、`tonumber`、`tobool` | 否 | 否 | 是 | 否 |
+
+普通表达式包括 locals、资源字段、component input、variable 和 input 的 default，以及变量文件中的表达式。
+
+<!-- dbf-test:name=expression-functions;commands=validate,plan-offline -->
+
+```hcl
+locals {
+  common_labels = { managed_by = "debianform" }
+  labels        = merge(local.common_labels, { role = "router" })
+  link_prefix   = "192.0.2.0/31"
+  local_address = cidrhost(local.link_prefix, 0)
+  peer_address  = cidrhost(local.link_prefix, 1)
+}
+
+host "function_example" {
+  files {
+    file "/etc/link.conf" {
+      content = join("\n", concat(
+        [for name in keys(local.labels) : format("%s=%s", name, local.labels[name])],
+        ["local=${local.local_address}", "peer=${local.peer_address}", ""],
+      ))
+    }
+  }
+}
+```
+
+| 函数 | 结果 |
+| --- | --- |
+| `merge(map...)` | 合并为一个 map。后面的参数优先，不递归合并。 |
+| `concat(list...)` | 按顺序连接为一个 list。 |
+| `length(value)` | list、set 或 map 的元素数量，或字符串的字符数量。 |
+| `contains(list, value)` | list 中是否有类型和值都相同的元素。 |
+| `keys(map)`、`values(map)` | 按字典序排列的 key，或按 key 顺序排列的 value。 |
+| `flatten(list)` | 展开所有嵌套 list 后的一个 list。 |
+| `distinct(list)` | 去除重复元素，保留每个元素第一次出现的位置。 |
+| `sort(list)` | 按字典序排列的字符串，因此 `"10"` 在 `"9"` 之前。 |
+| `join(separator, list...)`、`split(separator, string)` | 把 list 连接为字符串，或把字符串拆分为 list。 |
+| `format(spec, value...)` | 用 `%s`、`%d`、`%03d`、`%v` 等 `printf` 风格的格式生成字符串。 |
+| `replace(string, substring, replacement)` | 替换所有匹配后的字符串。 |
+| `trimspace(string)` | 去除首尾空白后的字符串。 |
+| `cidrhost(prefix, number)` | 指定编号的地址。0 是第一个地址，负数从最后一个地址向前计数。 |
+| `cidrnetmask(prefix)` | 地址形式的子网掩码。 |
+| `cidrsubnet(prefix, newbits, number)` | 把前缀延长 `newbits` 位后，指定编号的子网。 |
+
+这些函数遵循 Terraform 的行为，包括：
+
+- `replace()` 把两端带斜杠的 substring 当作正则表达式。因此
+  `replace(local.path, "/etc/", "/srv/")` 匹配的是 `etc`，而不是 `/etc/`；如需匹配斜杠，应写成
+  `"/\\/etc\\//"`。
+- CIDR 函数会清除前缀中的主机位，并支持 IPv4 和 IPv6。它们不保留网络地址或广播地址，因此 `/31` 和
+  `/127` 的两个地址都可使用。
+
+与 Terraform 的差异：
+
+- `cidrnetmask()` 也接受 IPv6 前缀。
+- 拒绝带前导零的 IPv4 段，例如 `192.0.02.0/24`。
+- 在普通表达式和模板中，`toset()` 只接受不重复的非空字符串；在 validation 中，它会把元素转换为字符串并去重。
+
+由 sensitive 或 ephemeral 值得到的结果会保留相应标记。在新生成的 map 或 list 中，只有相关元素带标记。
+含有 sensitive 元素的 map 或 list 存入 local 后，读取该 local 的任何部分都会得到 sensitive 值。函数错误会显示
+源码位置，但不显示参数值。
+
+`force()`、`before()`、`after()` 和 `unset()` 是合并 modifier，不是函数。modifier 可以包裹函数调用，
+例如 `after(concat(...))`，但不能作为函数参数。
 
 ## Host Domain
 

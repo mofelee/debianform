@@ -195,6 +195,7 @@ raw policy route/rule 生效和清理。上述 CI run 和三个 gates 保留了�
 | `examples/component-binary.dbf.hcl` | Beta | binary artifact，真实 apply 前需替换 sha256。 |
 | `examples/component-source-build.dbf.hcl` | Beta | source build component。 |
 | `examples/component-inputs.dbf.hcl` | Beta | typed input、validation、sensitive。 |
+| `examples/expression-functions.dbf.hcl` | Beta | 在 locals、networkd 字段和 component input 中使用集合、字符串和 CIDR 函数。 |
 | `examples/profile-components.dbf.hcl` | Beta | 在 profile 中挂载 component，并在 host 上覆盖 input、替换或移除挂载。 |
 | `examples/component-script-on-change.dbf.hcl` | Beta | component 内 `files.file.on_change` 触发 script operation。 |
 | `examples/shared-networkd-reload.dbf.hcl` | Beta | 两个 component 的 raw networkd 文件共享一个 host-scoped reload script。 |

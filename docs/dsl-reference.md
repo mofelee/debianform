@@ -232,7 +232,7 @@ host "assert_example" {
 ```
 
 Assertions evaluate against the merged host spec. They can read only `self` and
-currently support `contains()`.
+support only `contains()`.
 
 ## Variables and Expressions
 
@@ -290,7 +290,7 @@ in the CLI manual for top-level variable sources, precedence, and sensitive
 runtime sources.
 
 Ordinary expressions support `path.module`, `local.<name>`, `var.<name>`, and
-the functions `file()`, `templatefile()`, `jsonencode()`, and `toset()`. When a
+the functions listed in [Functions](#functions). When a
 `profile` or `host` overrides imported content, `force()` replaces a list,
 `before()` / `after()` control list merge order, and `unset()` removes a map or
 object field.
@@ -345,6 +345,88 @@ host "force_example" {
   }
 }
 ```
+
+### Functions
+
+| Functions | Ordinary expressions | `templatefile()` templates | `validation` conditions | `assert` conditions |
+| --- | --- | --- | --- | --- |
+| `contains` | Yes | Yes | Yes | Yes |
+| `merge`, `concat`, `length`, `keys`, `values`, `flatten`, `distinct`, `sort` | Yes | Yes | Yes | No |
+| `join`, `split`, `format`, `replace`, `trimspace` | Yes | Yes | Yes | No |
+| `cidrhost`, `cidrnetmask`, `cidrsubnet` | Yes | Yes | Yes | No |
+| `toset` | Yes | Yes | Yes | No |
+| `jsonencode` | Yes | Yes | No | No |
+| `file`, `templatefile` | Yes | No | No | No |
+| `startswith`, `endswith`, `alltrue`, `anytrue`, `regex`, `can`, `tostring`, `tonumber`, `tobool` | No | No | Yes | No |
+
+Ordinary expressions are those in locals, resource fields, component inputs,
+variable and input defaults, and variable files.
+
+<!-- dbf-test:name=expression-functions;commands=validate,plan-offline -->
+
+```hcl
+locals {
+  common_labels = { managed_by = "debianform" }
+  labels        = merge(local.common_labels, { role = "router" })
+  link_prefix   = "192.0.2.0/31"
+  local_address = cidrhost(local.link_prefix, 0)
+  peer_address  = cidrhost(local.link_prefix, 1)
+}
+
+host "function_example" {
+  files {
+    file "/etc/link.conf" {
+      content = join("\n", concat(
+        [for name in keys(local.labels) : format("%s=%s", name, local.labels[name])],
+        ["local=${local.local_address}", "peer=${local.peer_address}", ""],
+      ))
+    }
+  }
+}
+```
+
+| Function | Result |
+| --- | --- |
+| `merge(map...)` | One map. Later arguments win; the merge is not recursive. |
+| `concat(list...)` | One list with the elements in order. |
+| `length(value)` | Number of elements in a list, set, or map, or characters in a string. |
+| `contains(list, value)` | Whether the list has an element of the same type and value. |
+| `keys(map)`, `values(map)` | Keys in lexical order, or values in the order of their keys. |
+| `flatten(list)` | One list with all nested lists expanded. |
+| `distinct(list)` | The list without repeated elements, keeping the first of each. |
+| `sort(list)` | Strings in lexical order, so `"10"` comes before `"9"`. |
+| `join(separator, list...)`, `split(separator, string)` | A string from lists, or a list from a string. |
+| `format(spec, value...)` | A string built with `printf`-style verbs such as `%s`, `%d`, `%03d`, and `%v`. |
+| `replace(string, substring, replacement)` | The string with every match replaced. |
+| `trimspace(string)` | The string without leading and trailing whitespace. |
+| `cidrhost(prefix, number)` | The address with that number. Zero is the first address and negative numbers count back from the last. |
+| `cidrnetmask(prefix)` | The netmask in address form. |
+| `cidrsubnet(prefix, newbits, number)` | The numbered subnet after extending the prefix by `newbits` bits. |
+
+The functions follow Terraform, including these points:
+
+- `replace()` treats a substring wrapped in slashes as a regular expression.
+  `replace(local.path, "/etc/", "/srv/")` therefore matches `etc`, not `/etc/`;
+  write `"/\\/etc\\//"` to match the slashes.
+- CIDR functions clear host bits in the prefix and accept IPv4 and IPv6. They do
+  not reserve network or broadcast addresses, so both addresses of a `/31` or
+  `/127` are usable.
+
+They differ from Terraform as follows:
+
+- `cidrnetmask()` also accepts IPv6 prefixes.
+- IPv4 octets with leading zeros, such as `192.0.02.0/24`, are rejected.
+- `toset()` accepts only unique, non-empty strings in ordinary expressions and
+  templates. In validation it converts elements to strings and drops duplicates.
+
+A result is sensitive or ephemeral if it is derived from such a value. In a new
+map or list, only the affected elements are marked. Once a map or list with a
+sensitive element is stored in a local, reading any part of that local gives a
+sensitive value. Function errors show the source location without the argument values.
+
+`force()`, `before()`, `after()`, and `unset()` are merge modifiers, not
+functions. A modifier can wrap a function call, as in `after(concat(...))`, but
+cannot be used as a function argument.
 
 ## Host Domains
 

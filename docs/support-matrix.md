@@ -197,6 +197,7 @@ the prior 20-case baseline. The current 25-case gate additionally requires `comp
 | `examples/component-binary.dbf.hcl` | Beta | Binary artifact; replace SHA-256 before a real apply. |
 | `examples/component-source-build.dbf.hcl` | Beta | Source-build component. |
 | `examples/component-inputs.dbf.hcl` | Beta | Typed inputs, validation, sensitive data. |
+| `examples/expression-functions.dbf.hcl` | Beta | Collection, string, and CIDR functions in locals, networkd fields, and component inputs. |
 | `examples/profile-components.dbf.hcl` | Beta | Component mounts in profiles with host input override, replacement, and removal. |
 | `examples/component-script-on-change.dbf.hcl` | Beta | Component `files.file.on_change` script operation. |
 | `examples/shared-networkd-reload.dbf.hcl` | Beta | Two components' raw networkd files share one host-scoped reload script. |

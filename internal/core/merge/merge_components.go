@@ -597,7 +597,7 @@ func componentInputValues(template parser.Component, instance parser.ComponentIn
 				*warnings = append(*warnings, warning)
 			}
 		}
-		if input.Sensitive {
+		if input.Sensitive || normalized.ContainsSensitive() {
 			jsonValues[name] = "<sensitive>"
 		} else {
 			jsonValues[name] = parserValueToAny(normalized)

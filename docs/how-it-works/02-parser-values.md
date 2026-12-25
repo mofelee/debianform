@@ -93,11 +93,15 @@ expressions. It supports:
 - Scalar expressions.
 - `local.*` and `var.*`.
 - `path.module`.
-- Functions: `file`, `jsonencode`, `templatefile`, and `toset`.
+- Functions: `file`, `jsonencode`, `templatefile`, `toset`, and the shared collection, string, and
+  CIDR functions. `internal/core/parser/functions.go` is the only registry; it also defines the
+  functions for templates, validation, and assertions.
 - Modifier functions: `force()`, `before()`, `after()`, and `unset()`.
 
 `evalValue` ultimately converts cty values back into `parser.Value`. Sensitive
-or ephemeral marks on a cty value are preserved on the `Value`.
+or ephemeral marks on a cty value are preserved on the `Value`. Marks on collection
+elements stay on those elements, so code that reads a map entry or component input
+separately still sees them.
 
 Two important constraints apply:
 

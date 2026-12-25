@@ -8,7 +8,6 @@ import (
 	"github.com/mofelee/debianform/internal/core/ir"
 	"github.com/mofelee/debianform/internal/core/parser"
 	"github.com/zclconf/go-cty/cty"
-	"github.com/zclconf/go-cty/cty/function"
 )
 
 func evaluateAssertions(asserts []parser.Assert, host ir.HostSpec) error {
@@ -24,9 +23,7 @@ func evaluateAssertions(asserts []parser.Assert, host ir.HostSpec) error {
 			Variables: map[string]cty.Value{
 				"self": self,
 			},
-			Functions: map[string]function.Function{
-				"contains": containsFunction(),
-			},
+			Functions: parser.AssertionFunctions(),
 		})
 		if diags.HasErrors() {
 			return fmt.Errorf("%s:%d:%s: assert condition: %s", assert.ConditionSource.File, assert.ConditionSource.Line, assert.ConditionSource.Path, diags.Error())
@@ -495,34 +492,4 @@ func sortedMapKeys[T any](values map[string]T) []string {
 	}
 	sort.Strings(keys)
 	return keys
-}
-
-func containsFunction() function.Function {
-	return function.New(&function.Spec{
-		Params: []function.Parameter{
-			{Name: "collection", Type: cty.DynamicPseudoType},
-			{Name: "value", Type: cty.DynamicPseudoType},
-		},
-		Type: function.StaticReturnType(cty.Bool),
-		Impl: func(args []cty.Value, _ cty.Type) (cty.Value, error) {
-			collection, _ := args[0].UnmarkDeep()
-			needle, _ := args[1].UnmarkDeep()
-			if !collection.IsKnown() || collection.IsNull() {
-				return cty.NilVal, fmt.Errorf("contains() collection must be known and non-null")
-			}
-			ty := collection.Type()
-			if !ty.IsTupleType() && !ty.IsListType() && !ty.IsSetType() {
-				return cty.NilVal, fmt.Errorf("contains() collection must be a list, tuple, or set")
-			}
-			it := collection.ElementIterator()
-			for it.Next() {
-				_, item := it.Element()
-				item, _ = item.UnmarkDeep()
-				if item.RawEquals(needle) {
-					return cty.BoolVal(true), nil
-				}
-			}
-			return cty.BoolVal(false), nil
-		},
-	})
 }

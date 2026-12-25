@@ -3,16 +3,11 @@ package merge
 import (
 	"fmt"
 	"regexp"
-	"strings"
 
 	"github.com/hashicorp/hcl/v2"
-	"github.com/hashicorp/hcl/v2/ext/tryfunc"
 	"github.com/mofelee/debianform/internal/core/ir"
 	"github.com/mofelee/debianform/internal/core/parser"
 	"github.com/zclconf/go-cty/cty"
-	"github.com/zclconf/go-cty/cty/convert"
-	"github.com/zclconf/go-cty/cty/function"
-	"github.com/zclconf/go-cty/cty/function/stdlib"
 )
 
 func evaluateComponentInputValidations(input parser.ComponentInput, value parser.Value) error {
@@ -30,7 +25,7 @@ func evaluateComponentInputValidations(input parser.ComponentInput, value parser
 				input.Name: converted,
 			}),
 		},
-		Functions: componentInputValidationFunctions(),
+		Functions: parser.ValidationFunctions(),
 	}
 	for i, validation := range input.Validations {
 		if err := validateComponentInputValidationReferences(input, validation); err != nil {
@@ -66,7 +61,7 @@ func evaluateVariableValidations(variable parser.Variable, value parser.Value) e
 				variable.Name: converted,
 			}),
 		},
-		Functions: componentInputValidationFunctions(),
+		Functions: parser.ValidationFunctions(),
 	}
 	for i, validation := range variable.Validations {
 		if err := validateVariableValidationReferences(variable, validation); err != nil {
@@ -161,147 +156,6 @@ func variableValidationSpecs(validations []parser.VariableValidation) []ir.Compo
 		})
 	}
 	return out
-}
-
-func componentInputValidationFunctions() map[string]function.Function {
-	return map[string]function.Function{
-		"length":     stdlib.LengthFunc,
-		"contains":   containsFunction(),
-		"startswith": startsWithFunction(),
-		"endswith":   endsWithFunction(),
-		"alltrue":    allTrueFunction(),
-		"anytrue":    anyTrueFunction(),
-		"distinct":   stdlib.DistinctFunc,
-		"sort":       stdlib.SortFunc,
-		"keys":       stdlib.KeysFunc,
-		"values":     stdlib.ValuesFunc,
-		"flatten":    stdlib.FlattenFunc,
-		"toset":      validationToSetFunction(),
-		"tonumber":   stdlib.MakeToFunc(cty.Number),
-		"tostring":   stdlib.MakeToFunc(cty.String),
-		"tobool":     stdlib.MakeToFunc(cty.Bool),
-		"regex":      stdlib.RegexFunc,
-		"can":        tryfunc.CanFunc,
-	}
-}
-
-func startsWithFunction() function.Function {
-	return function.New(&function.Spec{
-		Params: []function.Parameter{
-			{Name: "str", Type: cty.String},
-			{Name: "prefix", Type: cty.String},
-		},
-		Type: function.StaticReturnType(cty.Bool),
-		Impl: func(args []cty.Value, _ cty.Type) (cty.Value, error) {
-			return cty.BoolVal(strings.HasPrefix(args[0].AsString(), args[1].AsString())), nil
-		},
-	})
-}
-
-func endsWithFunction() function.Function {
-	return function.New(&function.Spec{
-		Params: []function.Parameter{
-			{Name: "str", Type: cty.String},
-			{Name: "suffix", Type: cty.String},
-		},
-		Type: function.StaticReturnType(cty.Bool),
-		Impl: func(args []cty.Value, _ cty.Type) (cty.Value, error) {
-			return cty.BoolVal(strings.HasSuffix(args[0].AsString(), args[1].AsString())), nil
-		},
-	})
-}
-
-func allTrueFunction() function.Function {
-	return boolCollectionFunction("alltrue", true)
-}
-
-func anyTrueFunction() function.Function {
-	return boolCollectionFunction("anytrue", false)
-}
-
-func boolCollectionFunction(name string, all bool) function.Function {
-	return function.New(&function.Spec{
-		Params: []function.Parameter{
-			{Name: "collection", Type: cty.DynamicPseudoType},
-		},
-		Type: function.StaticReturnType(cty.Bool),
-		Impl: func(args []cty.Value, _ cty.Type) (cty.Value, error) {
-			collection, _ := args[0].UnmarkDeep()
-			if !collection.IsKnown() || collection.IsNull() {
-				return cty.NilVal, fmt.Errorf("%s() collection must be known and non-null", name)
-			}
-			ty := collection.Type()
-			if !ty.IsTupleType() && !ty.IsListType() && !ty.IsSetType() {
-				return cty.NilVal, fmt.Errorf("%s() collection must be a list, tuple, or set", name)
-			}
-			if all {
-				for it := collection.ElementIterator(); it.Next(); {
-					_, item := it.Element()
-					item, _ = item.UnmarkDeep()
-					if !item.IsKnown() || item.IsNull() || !item.Type().Equals(cty.Bool) {
-						return cty.NilVal, fmt.Errorf("%s() entries must be booleans", name)
-					}
-					if item.False() {
-						return cty.BoolVal(false), nil
-					}
-				}
-				return cty.BoolVal(true), nil
-			}
-			for it := collection.ElementIterator(); it.Next(); {
-				_, item := it.Element()
-				item, _ = item.UnmarkDeep()
-				if !item.IsKnown() || item.IsNull() || !item.Type().Equals(cty.Bool) {
-					return cty.NilVal, fmt.Errorf("%s() entries must be booleans", name)
-				}
-				if item.True() {
-					return cty.BoolVal(true), nil
-				}
-			}
-			return cty.BoolVal(false), nil
-		},
-	})
-}
-
-func validationToSetFunction() function.Function {
-	return function.New(&function.Spec{
-		Params: []function.Parameter{
-			{Name: "value", Type: cty.DynamicPseudoType},
-		},
-		Type: function.StaticReturnType(cty.Set(cty.String)),
-		Impl: func(args []cty.Value, _ cty.Type) (cty.Value, error) {
-			value, _ := args[0].UnmarkDeep()
-			if !value.IsKnown() || value.IsNull() {
-				return cty.NilVal, fmt.Errorf("toset() argument must be known and non-null")
-			}
-			ty := value.Type()
-			if !ty.IsTupleType() && !ty.IsListType() && !ty.IsSetType() {
-				return cty.NilVal, fmt.Errorf("toset() argument must be a list, tuple, or set")
-			}
-			seen := map[string]struct{}{}
-			out := []cty.Value{}
-			for it := value.ElementIterator(); it.Next(); {
-				_, item := it.Element()
-				item, _ = item.UnmarkDeep()
-				if !item.IsKnown() || item.IsNull() {
-					return cty.NilVal, fmt.Errorf("toset() entries must be known and non-null")
-				}
-				converted, err := convert.Convert(item, cty.String)
-				if err != nil {
-					return cty.NilVal, fmt.Errorf("toset() entries must be convertible to string: %w", err)
-				}
-				key := converted.AsString()
-				if _, ok := seen[key]; ok {
-					continue
-				}
-				seen[key] = struct{}{}
-				out = append(out, cty.StringVal(key))
-			}
-			if len(out) == 0 {
-				return cty.SetValEmpty(cty.String), nil
-			}
-			return cty.SetVal(out), nil
-		},
-	})
 }
 
 func regexMatches(pattern string, value string) bool {

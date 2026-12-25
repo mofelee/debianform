@@ -8,6 +8,14 @@ DebianForm 的所有重要变更都会记录在此文件中。
 
 ## 未发布
 
+- 表达式新增集合、字符串和 CIDR 函数：`merge`、`concat`、`length`、`contains`、`keys`、`values`、
+  `flatten`、`distinct`、`sort`、`join`、`split`、`format`、`replace`、`trimspace`、`cidrhost`、
+  `cidrnetmask` 和 `cidrsubnet`。它们也可用于 `validation` condition 和 `templatefile()` 模板；模板现在还
+  支持 `jsonencode` 和 `toset`。CIDR 函数支持 IPv4 和 IPv6。结果会保留 sensitive 和 ephemeral 标记。
+  `validation` 中的 `length` 现在也接受 map、object 和字符串。
+- 修复单独读取计算得到的 map 或 list 的元素时丢失 sensitive 和 ephemeral 标记的问题，例如
+  `inputs = var.settings`。此前这些值可能出现在 plan 中。传给未声明 `sensitive` 的 component input 的
+  sensitive 值，现在会在编译后的 host spec 中脱敏；sensitive map key 现在会报错，而不再导致崩溃。
 - profile 现在可以用 `components = [...]` 和 `component "name" { ... }` 挂载 component，也支持嵌套
   import。host 或后面的 profile 可省略 `source` 来覆盖单个 input，用
   `source = force(component.name)` 替换挂载，用 `source = unset()` 移除挂载。同一 instance 的

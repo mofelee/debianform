@@ -81,11 +81,14 @@ parser 不直接把 HCL 值散落成 Go 基本类型，而是统一使用 `parse
 - 标量表达式。
 - `local.*` 和 `var.*`。
 - `path.module`。
-- 函数：`file`、`jsonencode`、`templatefile`、`toset`。
+- 函数：`file`、`jsonencode`、`templatefile`、`toset`，以及共用的集合、字符串和 CIDR 函数。
+  `internal/core/parser/functions.go` 是唯一的注册表，也定义 template、validation 和 assertion
+  可用的函数。
 - modifier 函数：`force()`、`before()`、`after()`、`unset()`。
 
 `evalValue` 最终会通过 cty 转回 `parser.Value`。如果 cty value 有 sensitive 或 ephemeral mark，
-这些 mark 会保留在 `Value` 上。
+这些 mark 会保留在 `Value` 上。集合元素的 mark 保留在对应元素上，因此单独读取 map entry 或
+component input 的代码仍能看到这些 mark。
 
 两个重要约束：
 
