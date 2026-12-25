@@ -60,6 +60,7 @@ approximate process is:
 3. Overlay each profile body on the current raw value.
 4. Overlay the host's own body last.
 5. Collect profile and host assertions.
+6. Combine component mounts in the same order with `mergeComponentMounts`.
 
 `resolveProfile` uses cache and visiting markers to avoid repeated work and
 detect import cycles.
@@ -105,8 +106,13 @@ definitions. The merge layer performs two kinds of work:
 
 1. `componentTemplateSpecs` compiles component-template metadata into
    `ir.ComponentTemplateSpec`.
-2. `instantiateComponents` turns a host's component instances and inputs into
+2. `instantiateComponents` turns a host's merged component mounts and inputs into
    resource specs under that host.
+
+`mergeComponentMounts` runs before instantiation. It applies the declarations of
+each imported profile and then of the host, so required inputs, validations, and
+`target` are evaluated only against the final host. Each mount keeps the source
+locations of its declarations for diagnostics.
 
 Inputs pass through:
 

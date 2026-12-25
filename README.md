@@ -250,10 +250,10 @@ The top-level concepts have these boundaries:
   its own SSH connection, remote state, and lock.
 - A `profile` is a reusable base configuration fragment without parameters. A profile can be imported
   by another profile or host. Imported content is merged first, followed by the current profile or
-  host, which overrides fields with the same name.
+  host, which overrides fields with the same name. A profile can also mount components.
 - A `component` is a parameterized, reusable deployment unit that wraps resources, exposes typed
   inputs, and may declare artifact downloads, builds, and installation. It expands only after being
-  attached to a host; it does not have complete host semantics and cannot run independently.
+  attached to a host, directly or through a profile; it does not have complete host semantics and cannot run independently.
 - `script` / `on_change` define a component's internal runtime lifecycle. A component can declare
   reload, restart, or activation scripts to run after file changes; the host only attaches the
   component and supplies inputs.
@@ -431,6 +431,7 @@ Runnable examples covered by this README:
 - `examples/mihomo.dbf.hcl`
 - `examples/nftables.dbf.hcl`
 - `examples/plan-preview.dbf.hcl`
+- `examples/profile-components.dbf.hcl`
 - `examples/profile-merge.dbf.hcl`
 - `examples/realistic-systemd-app.dbf.hcl`
 - `examples/shadowsocks-rust.dbf.hcl`

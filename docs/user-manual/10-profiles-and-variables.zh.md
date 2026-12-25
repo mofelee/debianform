@@ -159,6 +159,8 @@ settings = {
 - 标量值由后合入的一侧覆盖。
 - profile 不能声明 host-only 字段，例如 `system.hostname`、`platform.distribution`、
   `platform.version`、`platform.architecture`、`platform.codename`。
+- profile 可以挂载 component。导入它的 host 可以覆盖单个 input、替换挂载或移除挂载，见
+  [在 profile 中挂载 component](../dsl-reference.zh.md#在-profile-中挂载-component)。
 
 本章的 `common.json` 来自 `manual_base`，`service.txt` 来自 `manual_service`，`host.json` 来自 host 自己。
 

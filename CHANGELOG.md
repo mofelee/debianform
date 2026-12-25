@@ -8,6 +8,12 @@ This project follows semantic versioning after the public beta line begins.
 
 ## Unreleased
 
+- Profiles can now mount components with `components = [...]` and `component "name" { ... }`,
+  including through nested imports. A host or later profile overrides individual inputs by omitting
+  `source`, replaces a mount with `source = force(component.name)`, and removes it with
+  `source = unset()`. Different sources for one instance are an error that shows both locations.
+  Resource addresses do not change, so moving an unchanged mount from a host to a profile plans no
+  changes. An input set to `unset()` now uses its default; previously a nullable input became null.
 - Added `activation.recreate` for `systemd.networkd` netdevs. When the netdev content changes, apply
   deletes the listed links, reloads networkd once, and waits up to 30 seconds for each link before
   reconfigure operations and `post_reload` scripts. This applies settings that networkd does not

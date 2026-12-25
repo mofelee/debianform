@@ -160,6 +160,9 @@ Remember these merge rules:
 - Scalar values from the later side replace earlier values.
 - A profile cannot declare host-only fields such as `system.hostname`, `platform.distribution`,
   `platform.version`, `platform.architecture`, or `platform.codename`.
+- A profile can mount components. A host that imports it can override single inputs, replace the
+  mount, or remove it. See
+  [Component mounts in profiles](../dsl-reference.md#component-mounts-in-profiles).
 
 In this chapter, `common.json` comes from `manual_base`, `service.txt` comes from
 `manual_service`, and `host.json` comes directly from the host.

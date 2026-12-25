@@ -23,6 +23,7 @@ func (c *compiler) resolveProfile(name string, stack []string) (resolvedProfile,
 	nextStack := append(append([]string(nil), stack...), name)
 	raw := parser.MapValue(nil, profile.Source)
 	asserts := []parser.Assert{}
+	mounts := [][]parser.ComponentInstance{}
 	for _, importName := range profile.Imports {
 		imported, err := c.resolveProfile(importName, nextStack)
 		if err != nil {
@@ -34,14 +35,16 @@ func (c *compiler) resolveProfile(name string, stack []string) (resolvedProfile,
 		}
 		raw = merged
 		asserts = append(asserts, imported.Asserts...)
+		mounts = append(mounts, imported.Mounts...)
 	}
 	merged, err := Merge(raw, profile.Body)
 	if err != nil {
 		return resolvedProfile{}, fmt.Errorf("%s:%d:%s: profile.%s: %w", profile.Source.File, profile.Source.Line, profile.Source.Path, name, err)
 	}
 	asserts = append(asserts, profile.Asserts...)
+	mounts = append(mounts, profile.Components)
 	delete(c.visiting, name)
-	resolved := resolvedProfile{Body: merged, Asserts: asserts}
+	resolved := resolvedProfile{Body: merged, Asserts: asserts, Mounts: mounts}
 	c.profileCache[name] = resolved
 	return resolved, nil
 }

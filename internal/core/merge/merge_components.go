@@ -3,6 +3,7 @@ package merge
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -267,205 +268,92 @@ func componentInputTypeSpecToIR(spec parser.ComponentInputTypeSpec) ir.Component
 	return out
 }
 
-func (c *compiler) instantiateComponents(instances []parser.ComponentInstance, target ir.HostSpec) ([]ir.ComponentInstanceSpec, error) {
-	if len(instances) == 0 {
+func (c *compiler) instantiateComponents(mounts []componentMount, target ir.HostSpec) ([]ir.ComponentInstanceSpec, error) {
+	if len(mounts) == 0 {
 		return nil, nil
 	}
-	out := make([]ir.ComponentInstanceSpec, 0, len(instances))
-	seen := map[string]ir.SourceRef{}
+	out := make([]ir.ComponentInstanceSpec, 0, len(mounts))
 	targetValue := hostSpecToCty(target)
-	for _, instance := range instances {
-		if instance.Name == "" {
-			return nil, fmt.Errorf("%s:%d:%s: component instance name must be non-empty", instance.Source.File, instance.Source.Line, instance.Source.Path)
-		}
-		if previous, exists := seen[instance.Name]; exists {
-			return nil, fmt.Errorf("%s:%d:%s: duplicate component instance %q; first declared at %s:%d:%s", instance.Source.File, instance.Source.Line, instance.Source.Path, instance.Name, previous.File, previous.Line, previous.Path)
-		}
-		seen[instance.Name] = instance.Source
-
-		template, ok := c.cfg.Components[instance.Template]
-		if !ok {
-			return nil, fmt.Errorf("%s:%d:%s: unknown component.%s", instance.Source.File, instance.Source.Line, instance.Source.Path, instance.Template)
-		}
-		stagingRoot, err := componentInstanceStagingRoot(instance, template)
+	for _, mount := range mounts {
+		component, err := c.instantiateComponent(mount.ComponentInstance, target, targetValue)
 		if err != nil {
-			return nil, err
+			return nil, mount.withOrigins(target, err)
 		}
-		inputValues, inputJSON, err := componentInputValues(template, instance, c.warningSink())
-		if err != nil {
-			return nil, fmt.Errorf("%s:%d:%s: %w", instance.Source.File, instance.Source.Line, instance.Source.Path, err)
-		}
-		inputVars := make(map[string]cty.Value, len(inputValues))
-		for name, value := range inputValues {
-			converted, err := value.ToCty()
-			if err != nil {
-				return nil, fmt.Errorf("%s:%d:%s.inputs[%q]: %w", instance.Source.File, instance.Source.Line, instance.Source.Path, name, err)
-			}
-			inputVars[name] = converted
-		}
-		variables, err := c.evalVariables(map[string]cty.Value{
-			"target": targetValue,
-			"input":  objectOrEmpty(inputVars),
-		})
-		if err != nil {
-			return nil, err
-		}
-		componentCtx := parser.EvalContext{
-			ModuleDir: template.ModuleDir,
-			Locals:    c.cfg.Locals,
-			Variables: variables,
-		}
-		raw, err := parser.ParseComponentBody(template, componentCtx)
-		if err != nil {
-			return nil, fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
-		}
-		component, err := c.buildComponentSpec(instance, template, componentCtx, raw, target.Scripts)
-		if err != nil {
-			return nil, err
-		}
-		dependencies, err := resourceDependencies(raw, fmt.Sprintf("host.%s.components.%s", target.Name, component.Name))
-		if err != nil {
-			return nil, err
-		}
-		component.ExplicitDependencies = dependencies
-		artifactTemplate, err := parser.EvaluateComponentArtifactSources(template, componentCtx)
-		if err != nil {
-			return nil, fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
-		}
-		if err := applyComponentArtifact(&component, artifactTemplate, target); err != nil {
-			return nil, fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
-		}
-		component.Template = template.Name
-		component.InputValues = inputJSON
-		component.StagingRoot = stagingRoot
 		out = append(out, component)
 	}
 	return out, nil
 }
 
-func (c *compiler) validateRuntimeComponentTemplates(instances []parser.ComponentInstance, target ir.HostSpec) error {
-	if len(instances) == 0 {
+func (c *compiler) instantiateComponent(instance parser.ComponentInstance, target ir.HostSpec, targetValue cty.Value) (ir.ComponentInstanceSpec, error) {
+	template, ok := c.cfg.Components[instance.Template]
+	if !ok {
+		return ir.ComponentInstanceSpec{}, fmt.Errorf("%s:%d:%s: unknown component.%s", instance.Source.File, instance.Source.Line, instance.Source.Path, instance.Template)
+	}
+	stagingRoot, err := componentInstanceStagingRoot(instance, template)
+	if err != nil {
+		return ir.ComponentInstanceSpec{}, err
+	}
+	inputValues, inputJSON, err := componentInputValues(template, instance, c.warningSink())
+	if err != nil {
+		return ir.ComponentInstanceSpec{}, fmt.Errorf("%s:%d:%s: %w", instance.Source.File, instance.Source.Line, instance.Source.Path, err)
+	}
+	inputVars := make(map[string]cty.Value, len(inputValues))
+	for name, value := range inputValues {
+		converted, err := value.ToCty()
+		if err != nil {
+			return ir.ComponentInstanceSpec{}, fmt.Errorf("%s:%d:%s.inputs[%q]: %w", instance.Source.File, instance.Source.Line, instance.Source.Path, name, err)
+		}
+		inputVars[name] = converted
+	}
+	variables, err := c.evalVariables(map[string]cty.Value{
+		"target": targetValue,
+		"input":  objectOrEmpty(inputVars),
+	})
+	if err != nil {
+		return ir.ComponentInstanceSpec{}, err
+	}
+	componentCtx := parser.EvalContext{
+		ModuleDir: template.ModuleDir,
+		Locals:    c.cfg.Locals,
+		Variables: variables,
+	}
+	raw, err := parser.ParseComponentBody(template, componentCtx)
+	if err != nil {
+		return ir.ComponentInstanceSpec{}, fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
+	}
+	component, err := c.buildComponentSpec(instance, template, componentCtx, raw, target.Scripts)
+	if err != nil {
+		return ir.ComponentInstanceSpec{}, err
+	}
+	dependencies, err := resourceDependencies(raw, fmt.Sprintf("host.%s.components.%s", target.Name, component.Name))
+	if err != nil {
+		return ir.ComponentInstanceSpec{}, err
+	}
+	component.ExplicitDependencies = dependencies
+	artifactTemplate, err := parser.EvaluateComponentArtifactSources(template, componentCtx)
+	if err != nil {
+		return ir.ComponentInstanceSpec{}, fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
+	}
+	if err := applyComponentArtifact(&component, artifactTemplate, target); err != nil {
+		return ir.ComponentInstanceSpec{}, fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
+	}
+	component.Template = template.Name
+	component.InputValues = inputJSON
+	component.StagingRoot = stagingRoot
+	return component, nil
+}
+
+func (c *compiler) validateRuntimeComponentTemplates(mounts []componentMount, target ir.HostSpec) error {
+	if len(mounts) == 0 {
 		return nil
 	}
-	seen := map[string]ir.SourceRef{}
 	check := target
 	check.Components = append([]ir.ComponentInstanceSpec(nil), target.Components...)
 	targetValue := runtimeValidationTargetValue(target)
-	for _, instance := range instances {
-		if instance.Name == "" {
-			return fmt.Errorf("%s:%d:%s: component instance name must be non-empty", instance.Source.File, instance.Source.Line, instance.Source.Path)
+	for _, mount := range mounts {
+		if err := c.validateRuntimeComponentTemplate(mount.ComponentInstance, target, targetValue, &check); err != nil {
+			return mount.withOrigins(target, err)
 		}
-		if previous, exists := seen[instance.Name]; exists {
-			return fmt.Errorf("%s:%d:%s: duplicate component instance %q; first declared at %s:%d:%s", instance.Source.File, instance.Source.Line, instance.Source.Path, instance.Name, previous.File, previous.Line, previous.Path)
-		}
-		seen[instance.Name] = instance.Source
-
-		template, ok := c.cfg.Components[instance.Template]
-		if !ok {
-			return fmt.Errorf("%s:%d:%s: unknown component.%s", instance.Source.File, instance.Source.Line, instance.Source.Path, instance.Template)
-		}
-		stagingRoot, err := componentInstanceStagingRoot(instance, template)
-		if err != nil {
-			return err
-		}
-		inputValues, inputJSON, err := componentInputValues(template, instance, c.warningSink())
-		if err != nil {
-			return fmt.Errorf("%s:%d:%s: %w", instance.Source.File, instance.Source.Line, instance.Source.Path, err)
-		}
-		inputVars := make(map[string]cty.Value, len(inputValues))
-		for name, value := range inputValues {
-			converted, err := value.ToCty()
-			if err != nil {
-				return fmt.Errorf("%s:%d:%s.inputs[%q]: %w", instance.Source.File, instance.Source.Line, instance.Source.Path, name, err)
-			}
-			inputVars[name] = converted
-		}
-		if err := parser.ValidateComponentBodyShape(template); err != nil {
-			return fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
-		}
-		variables, err := c.evalVariables(map[string]cty.Value{
-			"target": targetValue,
-			"input":  objectOrEmpty(inputVars),
-		})
-		if err != nil {
-			return err
-		}
-		componentCtx := parser.EvalContext{
-			ModuleDir: template.ModuleDir,
-			Locals:    c.cfg.Locals,
-			Variables: variables,
-		}
-		artifactTemplate, err := parser.EvaluateComponentArtifactSources(template, componentCtx)
-		if err != nil {
-			return fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
-		}
-		install, err := validateComponentArtifactTemplate(artifactTemplate)
-		if err != nil {
-			return fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
-		}
-		raw, err := parser.ParseComponentBody(template, componentCtx)
-		if err != nil {
-			if isRuntimeUnknownError(err) {
-				if install != nil {
-					component := ir.ComponentInstanceSpec{
-						Name:         instance.Name,
-						Template:     template.Name,
-						InputValues:  inputJSON,
-						StagingRoot:  stagingRoot,
-						ArtifactType: template.Type,
-						Version:      template.Version,
-						Install:      install,
-						Source:       instance.Source,
-					}
-					if err := validateComponentAgainstHost(check, component); err != nil {
-						return err
-					}
-					check.Components = append(check.Components, component)
-				}
-				continue
-			}
-			return fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
-		}
-		component, err := c.buildComponentSpec(instance, template, componentCtx, raw, target.Scripts)
-		if err != nil {
-			if isRuntimeUnknownError(err) {
-				if install != nil {
-					component := ir.ComponentInstanceSpec{
-						Name:         instance.Name,
-						Template:     template.Name,
-						InputValues:  inputJSON,
-						StagingRoot:  stagingRoot,
-						ArtifactType: template.Type,
-						Version:      template.Version,
-						Install:      install,
-						Source:       instance.Source,
-					}
-					if err := validateComponentAgainstHost(check, component); err != nil {
-						return err
-					}
-					check.Components = append(check.Components, component)
-				}
-				continue
-			}
-			return err
-		}
-		dependencies, err := resourceDependencies(raw, fmt.Sprintf("host.%s.components.%s", target.Name, component.Name))
-		if err != nil {
-			return err
-		}
-		component.ExplicitDependencies = dependencies
-		component.Template = template.Name
-		component.InputValues = inputJSON
-		component.StagingRoot = stagingRoot
-		if install != nil {
-			component.ArtifactType = template.Type
-			component.Version = template.Version
-			component.Install = install
-		}
-		if err := validateComponentAgainstHost(check, component); err != nil {
-			return err
-		}
-		check.Components = append(check.Components, component)
 	}
 	artifactIndex := artifactInstallAddresses(target.Name, check.Components)
 	if err := resolveArtifactDependencies(target.ExplicitDependencies, artifactIndex); err != nil {
@@ -476,6 +364,118 @@ func (c *compiler) validateRuntimeComponentTemplates(instances []parser.Componen
 			return err
 		}
 	}
+	return nil
+}
+
+// validateRuntimeComponentTemplate validates one mount against check, which
+// already contains the previously validated components, and adds it to check.
+func (c *compiler) validateRuntimeComponentTemplate(instance parser.ComponentInstance, target ir.HostSpec, targetValue cty.Value, check *ir.HostSpec) error {
+	template, ok := c.cfg.Components[instance.Template]
+	if !ok {
+		return fmt.Errorf("%s:%d:%s: unknown component.%s", instance.Source.File, instance.Source.Line, instance.Source.Path, instance.Template)
+	}
+	stagingRoot, err := componentInstanceStagingRoot(instance, template)
+	if err != nil {
+		return err
+	}
+	inputValues, inputJSON, err := componentInputValues(template, instance, c.warningSink())
+	if err != nil {
+		return fmt.Errorf("%s:%d:%s: %w", instance.Source.File, instance.Source.Line, instance.Source.Path, err)
+	}
+	inputVars := make(map[string]cty.Value, len(inputValues))
+	for name, value := range inputValues {
+		converted, err := value.ToCty()
+		if err != nil {
+			return fmt.Errorf("%s:%d:%s.inputs[%q]: %w", instance.Source.File, instance.Source.Line, instance.Source.Path, name, err)
+		}
+		inputVars[name] = converted
+	}
+	if err := parser.ValidateComponentBodyShape(template); err != nil {
+		return fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
+	}
+	variables, err := c.evalVariables(map[string]cty.Value{
+		"target": targetValue,
+		"input":  objectOrEmpty(inputVars),
+	})
+	if err != nil {
+		return err
+	}
+	componentCtx := parser.EvalContext{
+		ModuleDir: template.ModuleDir,
+		Locals:    c.cfg.Locals,
+		Variables: variables,
+	}
+	artifactTemplate, err := parser.EvaluateComponentArtifactSources(template, componentCtx)
+	if err != nil {
+		return fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
+	}
+	install, err := validateComponentArtifactTemplate(artifactTemplate)
+	if err != nil {
+		return fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
+	}
+	raw, err := parser.ParseComponentBody(template, componentCtx)
+	if err != nil {
+		if isRuntimeUnknownError(err) {
+			if install != nil {
+				component := ir.ComponentInstanceSpec{
+					Name:         instance.Name,
+					Template:     template.Name,
+					InputValues:  inputJSON,
+					StagingRoot:  stagingRoot,
+					ArtifactType: template.Type,
+					Version:      template.Version,
+					Install:      install,
+					Source:       instance.Source,
+				}
+				if err := validateComponentAgainstHost(*check, component); err != nil {
+					return err
+				}
+				check.Components = append(check.Components, component)
+			}
+			return nil
+		}
+		return fmt.Errorf("%s:%d:%s mounted at %s:%d:%s: %w", template.Source.File, template.Source.Line, template.Source.Path, instance.Source.File, instance.Source.Line, instance.Source.Path, err)
+	}
+	component, err := c.buildComponentSpec(instance, template, componentCtx, raw, target.Scripts)
+	if err != nil {
+		if isRuntimeUnknownError(err) {
+			if install != nil {
+				component := ir.ComponentInstanceSpec{
+					Name:         instance.Name,
+					Template:     template.Name,
+					InputValues:  inputJSON,
+					StagingRoot:  stagingRoot,
+					ArtifactType: template.Type,
+					Version:      template.Version,
+					Install:      install,
+					Source:       instance.Source,
+				}
+				if err := validateComponentAgainstHost(*check, component); err != nil {
+					return err
+				}
+				check.Components = append(check.Components, component)
+			}
+			return nil
+		}
+		return err
+	}
+	dependencies, err := resourceDependencies(raw, fmt.Sprintf("host.%s.components.%s", target.Name, component.Name))
+	if err != nil {
+		return err
+	}
+	component.ExplicitDependencies = dependencies
+	component.Template = template.Name
+	component.InputValues = inputJSON
+	component.StagingRoot = stagingRoot
+	if install != nil {
+		component.ArtifactType = template.Type
+		component.Version = template.Version
+		component.Install = install
+	}
+	if err := validateComponentAgainstHost(*check, component); err != nil {
+		return err
+	}
+	check.Components = append(check.Components, component)
 	return nil
 }
 
@@ -588,10 +588,14 @@ func componentInputValues(template parser.Component, instance parser.ComponentIn
 		}
 		values[name] = normalized
 		if input.Deprecated != "" && explicit[name] && warnings != nil {
-			*warnings = append(*warnings, ir.Warning{
+			warning := ir.Warning{
 				Source:  value.Source,
 				Message: fmt.Sprintf("component.%s input %q is deprecated: %s", template.Name, name, input.Deprecated),
-			})
+			}
+			// Hosts importing the same profile share the input declaration.
+			if !slices.Contains(*warnings, warning) {
+				*warnings = append(*warnings, warning)
+			}
 		}
 		if input.Sensitive {
 			jsonValues[name] = "<sensitive>"

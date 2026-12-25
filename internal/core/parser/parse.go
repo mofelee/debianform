@@ -28,11 +28,12 @@ type Config struct {
 }
 
 type Profile struct {
-	Name    string
-	Source  ir.SourceRef
-	Imports []string
-	Body    Value
-	Asserts []Assert
+	Name       string
+	Source     ir.SourceRef
+	Imports    []string
+	Components []ComponentInstance
+	Body       Value
+	Asserts    []Assert
 }
 
 type Host struct {
@@ -192,12 +193,24 @@ type ComponentArtifactInstall struct {
 	Source ir.SourceRef
 }
 
+// ComponentInstance is one component mount as declared in a profile or host.
+// The merge layer combines the declarations of all imported profiles and the
+// host that share an instance name.
 type ComponentInstance struct {
-	Name              string
-	Template          string
-	Inputs            map[string]Value
-	StagingRoot       string
-	StagingRootSet    bool
+	Name string
+	// Template is empty when the declaration only overrides an inherited mount.
+	Template string
+	// Replace is set by source = force(...) and discards the inherited mount.
+	Replace bool
+	// Remove is set by source = unset() and removes the inherited mount.
+	Remove bool
+	Inputs map[string]Value
+	// ReplaceInputs is set by inputs = force(...) and discards inherited inputs.
+	ReplaceInputs  bool
+	StagingRoot    string
+	StagingRootSet bool
+	// StagingRootUnset is set by staging_root = unset().
+	StagingRootUnset  bool
 	StagingRootSource ir.SourceRef
 	Source            ir.SourceRef
 }
@@ -637,14 +650,14 @@ func parseProfile(file string, block *hclsyntax.Block, ctx EvalContext) (Profile
 	if err != nil {
 		return Profile{}, err
 	}
-	imports, _, body, asserts, err := parseHostLikeBody(file, source.Path, block.Body, ctx, false)
+	imports, components, body, asserts, err := parseHostLikeBody(file, source.Path, block.Body, ctx)
 	if err != nil {
 		return Profile{}, err
 	}
 	if err := validateProfileBody(source, body); err != nil {
 		return Profile{}, err
 	}
-	return Profile{Name: name, Source: source, Imports: imports, Body: body, Asserts: asserts}, nil
+	return Profile{Name: name, Source: source, Imports: imports, Components: components, Body: body, Asserts: asserts}, nil
 }
 
 func parseHost(file string, block *hclsyntax.Block, ctx EvalContext) (Host, error) {
@@ -652,7 +665,7 @@ func parseHost(file string, block *hclsyntax.Block, ctx EvalContext) (Host, erro
 	if err != nil {
 		return Host{}, err
 	}
-	imports, components, body, asserts, err := parseHostLikeBody(file, source.Path, block.Body, ctx, true)
+	imports, components, body, asserts, err := parseHostLikeBody(file, source.Path, block.Body, ctx)
 	if err != nil {
 		return Host{}, err
 	}
@@ -1259,7 +1272,7 @@ func parseLabeledHeader(file, typ string, block *hclsyntax.Block) (ir.SourceRef,
 	return ir.SourceRef{File: file, Line: line, Path: typ + "." + name}, name, nil
 }
 
-func parseHostLikeBody(file, path string, body *hclsyntax.Body, ctx EvalContext, allowComponents bool) ([]string, []ComponentInstance, Value, []Assert, error) {
+func parseHostLikeBody(file, path string, body *hclsyntax.Body, ctx EvalContext) ([]string, []ComponentInstance, Value, []Assert, error) {
 	imports := []string{}
 	components := []ComponentInstance{}
 	asserts := []Assert{}
@@ -1274,9 +1287,6 @@ func parseHostLikeBody(file, path string, body *hclsyntax.Body, ctx EvalContext,
 			}
 			imports = refs
 		case "components":
-			if !allowComponents {
-				return nil, nil, Value{}, nil, fmt.Errorf("%s:%d: %s.components is host-only and cannot be declared in profile", file, attr.NameRange.Start.Line, path)
-			}
 			refs, err := parseComponentRefs(file, path+".components", attr.Expr)
 			if err != nil {
 				return nil, nil, Value{}, nil, fmt.Errorf("%s:%d: %s.components: %w", file, attr.NameRange.Start.Line, path, err)
@@ -1314,9 +1324,6 @@ func parseHostLikeBody(file, path string, body *hclsyntax.Body, ctx EvalContext,
 			}
 			values["docker"] = value
 		case "component":
-			if !allowComponents {
-				return nil, nil, Value{}, nil, fmt.Errorf("%s:%d: %s.component is host-only and cannot be declared in profile", file, block.TypeRange.Start.Line, path)
-			}
 			instance, err := parseComponentInstanceBlock(file, path, block, ctx)
 			if err != nil {
 				return nil, nil, Value{}, nil, err
@@ -1546,15 +1553,15 @@ func parseComponentInstanceBlock(file, path string, block *hclsyntax.Block, ctx 
 			return ComponentInstance{}, fmt.Errorf("%s:%d: unsupported attribute %s.%s", file, attr.NameRange.Start.Line, source.Path, attrName)
 		}
 	}
-	sourceAttr, ok := block.Body.Attributes["source"]
-	if !ok {
-		return ComponentInstance{}, fmt.Errorf("%s:%d: %s.source is required", file, block.TypeRange.Start.Line, source.Path)
+	instance := ComponentInstance{Name: name, Inputs: map[string]Value{}, Source: source}
+	if sourceAttr, ok := block.Body.Attributes["source"]; ok {
+		if err := parseComponentInstanceSource(file, sourceAttr, &instance); err != nil {
+			return ComponentInstance{}, err
+		}
+		if instance.Remove && len(block.Body.Attributes) > 1 {
+			return ComponentInstance{}, fmt.Errorf("%s:%d: %s.source = unset() removes the inherited mount and cannot be combined with other attributes", file, sourceAttr.NameRange.Start.Line, source.Path)
+		}
 	}
-	template, err := parseComponentTraversal(file, sourceAttr.Expr)
-	if err != nil {
-		return ComponentInstance{}, err
-	}
-	inputs := map[string]Value{}
 	if inputsAttr, ok := block.Body.Attributes["inputs"]; ok {
 		inputSource := ir.SourceRef{File: file, Line: inputsAttr.NameRange.Start.Line, Path: source.Path + ".inputs"}
 		inputValue, err := evalValue(inputsAttr.Expr, ctx, inputSource)
@@ -1564,9 +1571,9 @@ func parseComponentInstanceBlock(file, path string, block *hclsyntax.Block, ctx 
 		if !inputValue.IsMap() {
 			return ComponentInstance{}, fmt.Errorf("%s:%d: %s.inputs must be a map", file, inputSource.Line, source.Path)
 		}
-		inputs = inputValue.Map
+		instance.Inputs = inputValue.Map
+		instance.ReplaceInputs = inputValue.Modifier == ModifierForce
 	}
-	instance := ComponentInstance{Name: name, Template: template, Inputs: inputs, Source: source}
 	if stagingAttr, ok := block.Body.Attributes["staging_root"]; ok {
 		stagingSource := ir.SourceRef{File: file, Line: stagingAttr.NameRange.Start.Line, Path: source.Path + ".staging_root"}
 		value, err := evalValue(stagingAttr.Expr, ctx, stagingSource)
@@ -1576,15 +1583,48 @@ func parseComponentInstanceBlock(file, path string, block *hclsyntax.Block, ctx 
 		if value.ContainsEphemeral() || value.ContainsSensitive() {
 			return ComponentInstance{}, fmt.Errorf("%s:%d: %s.staging_root does not accept sensitive or ephemeral values", file, stagingSource.Line, source.Path)
 		}
+		instance.StagingRootSource = stagingSource
+		if value.Modifier == ModifierUnset {
+			instance.StagingRootUnset = true
+			return instance, nil
+		}
 		stagingRoot, ok := value.StringValue()
 		if !ok {
 			return ComponentInstance{}, fmt.Errorf("%s:%d: %s.staging_root must be a string", file, stagingSource.Line, source.Path)
 		}
 		instance.StagingRoot = stagingRoot
 		instance.StagingRootSet = true
-		instance.StagingRootSource = stagingSource
 	}
 	return instance, nil
+}
+
+// parseComponentInstanceSource accepts component.<name>, force(component.<name>)
+// and unset().
+func parseComponentInstanceSource(file string, attr *hclsyntax.Attribute, instance *ComponentInstance) error {
+	expr := attr.Expr
+	if call, ok := attr.Expr.(*hclsyntax.FunctionCallExpr); ok {
+		line := attr.NameRange.Start.Line
+		switch call.Name {
+		case string(ModifierUnset):
+			if len(call.Args) != 0 {
+				return fmt.Errorf("%s:%d: unset() takes no arguments", file, line)
+			}
+			instance.Remove = true
+			return nil
+		case string(ModifierForce):
+			if len(call.Args) != 1 {
+				return fmt.Errorf("%s:%d: force() takes exactly one argument", file, line)
+			}
+			instance.Replace = true
+			expr = call.Args[0]
+		}
+	}
+	template, err := parseComponentTraversal(file, expr)
+	if err != nil {
+		return err
+	}
+	instance.Template = template
+	return nil
 }
 
 func parseComponentTraversal(file string, expr hcl.Expression) (string, error) {
