@@ -638,7 +638,7 @@ ownership 会在变更前被拒绝。
 | `section "<identity>"` | 无 | 通用 structured section；必须有一个包含 `Name`、`Kind` 的 `[NetDev]`。 |
 | `content` / `source` | 无 | raw escape hatch，只能设置一个；raw netdev 必须含 `[NetDev]` 的 `Name`、`Kind`。 |
 | `sensitive` | `false` | 标记 raw 内容为 sensitive；引用 sensitive expression 时自动启用。 |
-| `activation` | 无 | shared reload 后可选的 reconfigure 和 post-reload 行为。 |
+| `activation` | 无 | shared reload 前后可选的 recreate、reconfigure 和 post-reload 行为。 |
 | `owner` / `group` | `"root"` / `"root"` | 文件 owner/group。 |
 | `mode` | `"0644"` | 四位八进制字符串；sensitive generic/raw 内容默认为 `"0600"`。 |
 | `ensure` | `"present"` | `"present"` 或 `"absent"`。 |
@@ -674,6 +674,7 @@ ownership 会在变更前被拒绝。
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
+| `recreate` | `[]` | 仅用于 `netdev`。reload 前删除该 netdev 的这些链路，使 networkd 用新内容重新创建。 |
 | `reconfigure` | `[]` | interface name 会 union、去重、排序，并在 reload 后运行 `networkctl reconfigure`。 |
 | `post_reload` | 无 | `script.<name>` 或 `global.script.<name>`；script 必须为无 output 的 `mode = "once"`。 |
 
@@ -681,6 +682,55 @@ changed file 在 host 上共享一次 reload。删除 netdev 的 runtime link �
 顺序 reconfigure，最后每个 declaration-identity post-reload script 运行一次。没有相关变更就不会
 activation；`check` 只观察；offline plan 会展示 operation graph。两类 resource 都支持
 `lifecycle { prevent_destroy = true }`。
+
+##### 重建链路
+
+networkd 不会把所有 netdev 设置应用到已存在的链路。`networkctl reconfigure` 会刷新地址和路由，但新的
+WireGuard MTU 或 peer endpoint 可能不生效，尽管磁盘文件已经正确。`recreate` 用于处理这类变更：
+
+<!-- dbf-test:name=networkd-recreate;commands=validate,plan-offline -->
+```hcl
+host "router1" {
+  systemd {
+    networkd {
+      netdev "10-wg0" {
+        netdev = {
+          Name     = "wg0"
+          Kind     = "wireguard"
+          MTUBytes = 1380
+        }
+        wireguard = {
+          PrivateKeyFile = "/etc/wireguard/wg0.key"
+        }
+        activation {
+          recreate = ["wg0"]
+        }
+      }
+    }
+  }
+}
+```
+
+netdev 文件内容变化时，apply 会写入所有变更文件，删除列表中已存在的链路，只 reload 一次 networkd，
+为每条链路最多等待 30 秒，然后执行 reconfigure operation 和 post-reload script。plan 在 reload
+operation 中显示删除动作，并为每条链路显示一个 `recreate["<link>"]` operation。
+
+- **链路上的流量会中断**，链路上不由 networkd 管理的内容（例如手动添加的地址和路由）也会丢失。
+  如果 DebianForm 的 SSH 连接经过该链路，apply 可能断开连接。删除和 reload 在同一条远端命令中执行，
+  因此 networkd 仍会重建链路；但如果新配置无法恢复隧道，你将无法登录。请使用其他路径或保留
+  console 访问。
+- 只接受由该 netdev 创建的链路：`[NetDev]` 的 `Name`，以及 `veth`、`vxcan` 的 `[Peer]` `Name`。
+  networkd 通过底层链路创建的类型会被拒绝，例如 `vlan`、`macvlan` 和未设置 `Independent=yes` 的
+  tunnel，因为 reload 不会恢复它们。
+- 同时出现在 `recreate` 和 `reconfigure` 中的链路，在需要重建时只重建，因为 networkd 会从头配置新
+  链路；其他情况下执行 reconfigure。
+- 只修改 owner、group 或 mode，adopt 已有文件，以及新增 `recreate` 都不会重建链路。如果链路此前已经
+  错过变更，请手动执行一次 `ip link delete`，再执行 `networkctl reload`。
+- 如果链路未按时恢复，apply 会失败，且不会执行 reconfigure operation 和 script。即使文件已经一致，
+  下一次 apply 也会继续未完成的工作，并且不会再次重建已经恢复的链路。在此之前，`check` 会报告该
+  resource 有变更。
+- `check` 比较文件，而不是运行时的值，因此无法发现在 DebianForm 之外修改的 MTU 或 endpoint。
+- `ensure = "absent"` 会删除链路，此时 `recreate` 不起作用。重命名 netdev 不会删除旧名称的链路。
 
 完整用法见可运行的 [BIRD-owned WireGuard 示例](../examples/bird-wireguard-networkd.dbf.hcl)、
 [迁移指南](networkd-migration.zh.md)和[通用化契约](networkd-generalization-contract.zh.md)。

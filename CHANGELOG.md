@@ -8,6 +8,12 @@ This project follows semantic versioning after the public beta line begins.
 
 ## Unreleased
 
+- Added `activation.recreate` for `systemd.networkd` netdevs. When the netdev content changes, apply
+  deletes the listed links, reloads networkd once, and waits up to 30 seconds for each link before
+  reconfigure operations and `post_reload` scripts. This applies settings that networkd does not
+  update on an existing link, such as a WireGuard MTU or peer endpoint. It interrupts traffic, so it
+  is opt-in and shown in the plan. Only links that the netdev creates are accepted. A failed or timed
+  out activation fails apply and is resumed by the next one. Adding `recreate` alone changes nothing.
 - Fixed a resource being deleted when only its DebianForm address changed. If a declared resource on
   the same host still manages the same remote object (path, package, user, group, service unit,
   authorized key, and so on), the old state record is now transferred instead of destroyed. This

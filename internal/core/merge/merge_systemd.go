@@ -324,6 +324,15 @@ func networkdNetDevSpec(label string, item parser.Value) (ir.NetworkdNetDev, err
 		out.Content = content
 		out.Summary = contentSummary([]byte(content))
 	}
+	if ensure == "present" {
+		content := out.Content
+		if raw.Present {
+			content = raw.ValidationContent
+		}
+		if err := validateNetworkdRecreate(item, activation, content); err != nil {
+			return ir.NetworkdNetDev{}, err
+		}
+	}
 	return out, nil
 }
 
@@ -370,6 +379,9 @@ func networkdNetworkSpec(label string, item parser.Value) (ir.NetworkdNetwork, e
 	activation, err := networkdActivationSpec(item)
 	if err != nil {
 		return ir.NetworkdNetwork{}, err
+	}
+	if value, exists := item.Map["activation"].Map["recreate"]; exists {
+		return ir.NetworkdNetwork{}, fmt.Errorf("%s:%d:%s: networkd activation.recreate is supported only on netdev resources", value.Source.File, value.Source.Line, value.Source.Path)
 	}
 	owner, err := stringFieldDefault(item, "owner", "root")
 	if err != nil {
@@ -573,6 +585,10 @@ func networkdActivationSpec(item parser.Value) (*ir.NetworkdActivationSpec, erro
 	if err != nil || !ok {
 		return nil, err
 	}
+	recreate, err := stringListField(activation, "recreate")
+	if err != nil {
+		return nil, err
+	}
 	reconfigure, err := stringListField(activation, "reconfigure")
 	if err != nil {
 		return nil, err
@@ -595,10 +611,10 @@ func networkdActivationSpec(item parser.Value) (*ir.NetworkdActivationSpec, erro
 		}
 		postReload = &ir.ScriptReferenceSpec{Name: name, Scope: scope, Source: value.Source}
 	}
-	if len(reconfigure) == 0 && postReload == nil {
-		return nil, fmt.Errorf("%s:%d:%s: networkd activation requires reconfigure or post_reload", activation.Source.File, activation.Source.Line, activation.Source.Path)
+	if len(recreate) == 0 && len(reconfigure) == 0 && postReload == nil {
+		return nil, fmt.Errorf("%s:%d:%s: networkd activation requires recreate, reconfigure, or post_reload", activation.Source.File, activation.Source.Line, activation.Source.Path)
 	}
-	return &ir.NetworkdActivationSpec{Reconfigure: reconfigure, PostReload: postReload, Source: activation.Source}, nil
+	return &ir.NetworkdActivationSpec{Recreate: recreate, Reconfigure: reconfigure, PostReload: postReload, Source: activation.Source}, nil
 }
 
 func validateNetworkdActivationRefs(spec *ir.NetworkdSpec, localScripts, rootScripts map[string]ir.ComponentScriptSpec) error {

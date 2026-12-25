@@ -61,6 +61,7 @@ directive。networkd resource 没有 write-only content-version 契约，因此�
 
 ## Activation 与 identity
 
+`activation.recreate` 是由该 netdev 自身创建的链路 list，`network` resource 不接受该字段。
 `activation.reconfigure` 是 interface name 的有序 list。`activation.post_reload` 接受
 `script.<name>` 或 `global.script.<name>`，引用解析和 declaration identity 规则与 component
 `files.file.on_change` 相同，并在 validation 阶段解析。root script 必须使用 `mode = "once"`。
@@ -69,15 +70,21 @@ directive。networkd resource 没有 write-only content-version 契约，因此�
 
 1. 写入或删除所有 changed managed file；
 2. 配置要求时确保 `systemd-networkd.service` 正在运行；
-3. 只执行一次 `networkctl reload`；
-4. 删除已移除 netdev 的 runtime link；
-5. 对每个受影响 interface 执行一次确定顺序的 `networkctl reconfigure <interface>`；
-6. 每个受影响 post-reload script 执行一次。
+3. 删除 changed netdev 在 `recreate` 中列出且已存在的链路；
+4. 只执行一次 `networkctl reload`；
+5. 删除已移除 netdev 的 runtime link；
+6. 为每条重建的链路最多等待 30 秒；
+7. 对每个受影响且未被重建的 interface 执行一次确定顺序的 `networkctl reconfigure <interface>`；
+8. 每个受影响 post-reload script 执行一次。
 
 interface name 会 union、去重并排序。post-reload declaration 按 declaration identity 去重，而
 不是按命令文本去重；不同 declaration 仍是不同 operation。reconfigure 和 post-reload 都依赖
 reload，post-reload 还依赖所有受影响的 reconfigure operation。没有 changed trigger 就不会
 执行 activation。`check` 仍只观察；offline plan 仍会展示声明的 operation graph。
+
+第 3 至 5 步是同一条远端命令，因此 SSH 断开不会把删除和 reload 分开。只有文件内容变化才会重建链路。
+链路未恢复会使 apply 失败，并阻止第 7、8 步，但不影响对其他链路的等待。未完成的 operation 会记录在
+state 中，由下一次 apply 继续；见 [state](state.zh.md)。
 
 现有 `networkd_netdev`、`networkd_network` kind 和 resource address 不变。通用 section 与 raw
 内容只是 content 细节，不成为独立 state resource。raw resource 仍保留 networkd ownership

@@ -112,6 +112,10 @@ host "bird-router" {
             PersistentKeepalive = 25
           }
         }
+        activation {
+          recreate    = ["wg-core"]
+          post_reload = script.reexport_bird
+        }
       }
 
       network "40-wg-core" {
@@ -185,6 +189,10 @@ host "bird-router" {
             Endpoint            = "edge.example.invalid:51821"
             PersistentKeepalive = 25
           }
+        }
+        activation {
+          recreate    = ["wg-edge"]
+          post_reload = script.reexport_bird
         }
       }
 

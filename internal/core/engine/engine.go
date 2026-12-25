@@ -114,6 +114,10 @@ type Step struct {
 	// successors are the desired addresses that still manage a forgotten
 	// record's remote object.
 	successors []string
+
+	// activation lists the networkd operations that must succeed after this
+	// step before the resource counts as converged.
+	activation []string
 }
 
 type OperationStep struct {
@@ -122,6 +126,9 @@ type OperationStep struct {
 	Operation        graph.Operation
 	TriggerAddresses []string
 	TriggerPaths     []string
+
+	// networkdActivation is set when a triggering resource tracks this operation.
+	networkdActivation bool
 }
 
 type OperationResult struct {
@@ -204,6 +211,12 @@ func (e Engine) Plan(ctx context.Context, program *ir.Program, resourceGraph *gr
 			return Plan{}, err
 		}
 	}
+	activation := newNetworkdActivation(resourceGraph.Operations)
+	for host, hostNodes := range nodesByHost {
+		if err := activation.plan(hostNodes, providerPlans, priorsByHost[host]); err != nil {
+			return Plan{}, err
+		}
+	}
 
 	changed := map[string]struct{}{}
 	steps := []Step{}
@@ -248,7 +261,9 @@ func (e Engine) Plan(ctx context.Context, program *ir.Program, resourceGraph *gr
 		return Plan{}, err
 	}
 	steps = append(steps, orphaned...)
-	operations := operationSteps(resourceGraph.Operations, changed, stepByAddress(steps), opts)
+	operations := operationSteps(activation.operations(resourceGraph.Operations), changed, stepByAddress(steps), opts)
+	operations = activation.adapt(operations, resourceGraph.Operations)
+	activation.track(steps, operations)
 	sortSteps(steps)
 	sortOperationSteps(operations)
 
@@ -418,7 +433,8 @@ func (e Engine) prepareHostStates(ctx context.Context, program *ir.Program, reso
 		st, dependenciesChanged = reconcileStateDependencies(st, host.Name, resourceGraph, transferTargets(approved))
 		var composeChanged bool
 		st, composeChanged = trackComposeContent(st, host.Name, resourceGraph.Nodes, convergingComposeProjects(approved))
-		write := len(moveResult.Moves) > 0 || dependenciesChanged || composeChanged
+		activationChanged := trackNetworkdActivation(st, host.Name, approved)
+		write := len(moveResult.Moves) > 0 || dependenciesChanged || composeChanged || activationChanged
 		if hasHostFacts(host.Facts) {
 			facts := host.Facts
 			st.Facts = &facts
@@ -1622,7 +1638,7 @@ func executionWaves(resourceGraph *graph.ResourceGraph, plan Plan) ([][]executio
 					kind:      "operation",
 					address:   item.Address,
 					host:      item.Host,
-					dependsOn: item.DependsOn,
+					dependsOn: blockingDependencies(opStep, item.DependsOn, activeOps),
 					operation: opStep,
 				})
 				continue
@@ -1876,7 +1892,7 @@ func (e Engine) executeItem(ctx context.Context, hosts map[string]ir.HostSpec, s
 }
 
 func (e Engine) recordOperationOutputs(ctx context.Context, hosts map[string]ir.HostSpec, states map[string]corestate.State, statesLock *sync.Mutex, stateLocks map[string]*sync.Mutex, step OperationStep, result OperationResult) error {
-	if len(result.Outputs) == 0 && step.Operation.Completion == nil {
+	if len(result.Outputs) == 0 && step.Operation.Completion == nil && !step.networkdActivation {
 		return nil
 	}
 	hostName := step.Operation.Host
@@ -1932,6 +1948,9 @@ func (e Engine) recordOperationOutputs(ctx context.Context, hosts map[string]ir.
 		resource.Observed = corestate.SanitizeObserved(observed)
 		resource.UpdatedAt = now
 		st.Resources[completion.ResourceAddress] = resource
+	}
+	if step.networkdActivation {
+		completeNetworkdActivation(st, step, now)
 	}
 	committed, err := e.Backend.Write(ctx, host, st)
 	if err != nil {
@@ -2033,7 +2052,7 @@ func (e Engine) executeResourceStep(ctx context.Context, hosts map[string]ir.Hos
 		if observed == nil {
 			observed = step.Observed
 		}
-		st.Resources[step.Address] = resourceStateForStep(step, observed, now)
+		st.Resources[step.Address] = resourceStateForStep(step, withNetworkdActivation(observed, step.activation), now)
 	case ActionDelete, ActionDestroy, ActionForget:
 		delete(st.Resources, step.Address)
 		removeStateDependencyReferences(st.Resources, step.Address)

@@ -682,7 +682,7 @@ Fields of `netdev "<label>"`:
 | `section "<identity>"` | None | Generic structured section; one rendered `[NetDev]` with `Name` and `Kind` is required. |
 | `content` / `source` | None | Raw escape hatch; exactly one may be set. A raw netdev must contain `[NetDev]` `Name` and `Kind`. |
 | `sensitive` | `false` | Marks raw content sensitive; automatically enabled for sensitive expressions. |
-| `activation` | None | Optional reconfigure and post-reload behavior after a shared reload. |
+| `activation` | None | Optional recreate, reconfigure, and post-reload behavior around a shared reload. |
 | `owner` / `group` | `"root"` / `"root"` | File owner/group. |
 | `mode` | `"0644"` | Four-digit octal string; sensitive generic/raw content defaults to `"0600"`. |
 | `ensure` | `"present"` | `"present"` or `"absent"`. |
@@ -719,6 +719,7 @@ Fields of `activation`:
 
 | Field | Default | Description |
 | --- | --- | --- |
+| `recreate` | `[]` | `netdev` only. Links of this netdev to delete before the reload, so that networkd creates them again with the new content. |
 | `reconfigure` | `[]` | Interface names to union, deduplicate, sort, and run with `networkctl reconfigure` after reload. |
 | `post_reload` | None | `script.<name>` or `global.script.<name>` using a `mode = "once"` script without outputs. |
 
@@ -726,6 +727,61 @@ Changed files share one host reload. Runtime links for deleted netdevs are remov
 then reconfigure operations run deterministically, followed by each declaration-identity post-reload
 script once. No relevant change produces no activation; `check` is observational; offline plans show
 the operation graph. Both resources support `lifecycle { prevent_destroy = true }`.
+
+##### Recreating a link
+
+networkd does not apply every netdev setting to a link that already exists. `networkctl reconfigure`
+refreshes addresses and routes, but a new WireGuard MTU or peer endpoint can stay unused although the
+file on disk is correct. `recreate` handles these changes:
+
+```hcl
+host "router1" {
+  systemd {
+    networkd {
+      netdev "10-wg0" {
+        netdev = {
+          Name     = "wg0"
+          Kind     = "wireguard"
+          MTUBytes = 1380
+        }
+        wireguard = {
+          PrivateKeyFile = "/etc/wireguard/wg0.key"
+        }
+        activation {
+          recreate = ["wg0"]
+        }
+      }
+    }
+  }
+}
+```
+
+When the content of the netdev file changes, apply writes all changed files, deletes the listed links
+that exist, reloads networkd once, waits up to 30 seconds for each link, and then runs reconfigure
+operations and post-reload scripts. The plan shows the deletion in the reload operation and one
+`recreate["<link>"]` operation per link.
+
+- **Traffic on the link is interrupted**, and anything that networkd does not manage on it is lost,
+  such as addresses and routes added by hand. If the SSH connection of DebianForm uses the link,
+  apply can lose its connection. The deletion and the reload run as one remote command, so networkd
+  still recreates the link, but a configuration that does not bring the tunnel back locks you out.
+  Use another path or keep console access.
+- Only links that the netdev creates are accepted: its `[NetDev]` `Name`, and for `veth` and `vxcan`
+  also the `[Peer]` `Name`. Kinds that networkd creates through an underlying link, such as `vlan`,
+  `macvlan`, and tunnels without `Independent=yes`, are rejected because a reload does not bring them
+  back.
+- A link in both `recreate` and `reconfigure` is only recreated when recreation is due, because
+  networkd configures a new link from scratch. Otherwise it is reconfigured.
+- Changing only the owner, group, or mode, adopting an existing file, and adding `recreate` do not
+  recreate the link. If the link already missed an earlier change, recreate it once by hand with
+  `ip link delete` followed by `networkctl reload`.
+- If a link does not return in time, apply fails, and reconfigure operations and scripts do not run.
+  The next apply resumes the unfinished work even though the files match, and does not recreate links
+  that already returned. Until then, `check` reports the resource as changed.
+- `check` compares files, not runtime values. It does not detect a link whose MTU or endpoint was
+  changed outside DebianForm.
+- `recreate` has no effect with `ensure = "absent"`, which removes the link. Renaming a netdev does
+  not remove the link with the old name.
 
 See the runnable [BIRD-owned WireGuard example](../examples/bird-wireguard-networkd.dbf.hcl), the
 [migration guide](networkd-migration.md), and the
