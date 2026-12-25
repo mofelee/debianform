@@ -6,7 +6,7 @@ All notable changes to DebianForm will be documented in this file.
 
 This project follows semantic versioning after the public beta line begins.
 
-## Unreleased
+## v0.12.0
 
 - `validate`, `plan`, `check`, and `apply` now warn when a mounted component declares a script that no
   resource references through `files.file.on_change` or networkd `activation.post_reload`, because
@@ -53,6 +53,9 @@ This project follows semantic versioning after the public beta line begins.
   the configured `pull`, `recreate`, and `remove_orphans` options. A failed `up` is retried on the
   next apply. Stopped and absent projects are not started. Upgrading alone updates no project, but a
   project that missed an earlier content change must be converged once with `docker compose up -d`.
+- Resource addresses of existing configurations do not change, state schema remains version 2, and plan
+  JSON remains `debianform.plan.alpha1`. No state migration is needed. Review inputs set to `unset()`
+  and Compose projects that missed an earlier content change, as described above.
 
 ## v0.11.0
 
