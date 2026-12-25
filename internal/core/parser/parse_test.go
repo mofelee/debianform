@@ -2230,6 +2230,7 @@ func runnableExampleFixtures() []string {
 		"../../../examples/mihomo.dbf.hcl",
 		"../../../examples/nftables.dbf.hcl",
 		"../../../examples/plan-preview.dbf.hcl",
+		"../../../examples/profile-components.dbf.hcl",
 		"../../../examples/profile-merge.dbf.hcl",
 		"../../../examples/realistic-systemd-app.dbf.hcl",
 		"../../../examples/shadowsocks-rust.dbf.hcl",
@@ -2267,9 +2268,10 @@ func summarizeParsedExample(fixture string, cfg *Config) parsedExampleSummary {
 	for _, name := range sortedKeys(cfg.Profiles) {
 		profile := cfg.Profiles[name]
 		summary.Profiles = append(summary.Profiles, parsedBlockSummary{
-			Name:     profile.Name,
-			Imports:  append([]string(nil), profile.Imports...),
-			BodyKeys: sortedKeys(profile.Body.Map),
+			Name:       profile.Name,
+			Imports:    append([]string(nil), profile.Imports...),
+			Components: componentInstanceSummaries(profile.Components),
+			BodyKeys:   sortedKeys(profile.Body.Map),
 		})
 	}
 

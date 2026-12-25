@@ -293,6 +293,58 @@
     ]
   },
   {
+    "fixture": "../../../examples/profile-components.dbf.hcl",
+    "profiles": [
+      {
+        "name": "baseline",
+        "components": [
+          "time_sync=time_sync"
+        ]
+      },
+      {
+        "name": "monitored",
+        "imports": [
+          "baseline"
+        ],
+        "components": [
+          "node_exporter=node_exporter"
+        ]
+      }
+    ],
+    "components": [
+      "node_exporter",
+      "node_exporter_minimal",
+      "time_sync"
+    ],
+    "hosts": [
+      {
+        "name": "server1",
+        "imports": [
+          "monitored"
+        ]
+      },
+      {
+        "name": "server2",
+        "imports": [
+          "monitored"
+        ],
+        "components": [
+          "node_exporter="
+        ]
+      },
+      {
+        "name": "server3",
+        "imports": [
+          "monitored"
+        ],
+        "components": [
+          "node_exporter=node_exporter_minimal",
+          "time_sync="
+        ]
+      }
+    ]
+  },
+  {
     "fixture": "../../../examples/profile-merge.dbf.hcl",
     "profiles": [
       {

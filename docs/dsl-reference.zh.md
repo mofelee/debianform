@@ -20,7 +20,7 @@
 | `moved` | 声明式地把 state 从一个 component instance address 迁移到另一个。 |
 | `host "<name>"` | 目标主机配置入口。 |
 
-`profile`、`component`、`host` 和显式 `host.component` instance 的 `<name>` 必须是合法的 HCL
+`profile`、`component`、`host` 和显式挂载的 component instance 的 `<name>` 必须是合法的 HCL
 native identifier。Unicode identifier 和首字符之后的连字符可用，例如 `主机一`、`edge-1`；空字符串、
 `.`、`..`、FQDN、斜杠、引号或空白不能作为 label。host label 是稳定的逻辑名称，并会进入 resource
 address 及默认 state/lock 文件名。远端 FQDN 或 IP 应写在 `ssh.host`，例如：
@@ -36,9 +36,9 @@ host "web-prod" {
 `profile` 和 `host` 都支持 `imports = [profile.name]`，导入顺序在前，当前 block 在后。
 map 递归合并，list 去重追加，标量由后者覆盖。`profile` 不能声明
 `system.hostname`、`platform.distribution`、`platform.version`、`platform.architecture`、
-`platform.codename`，也不能挂载 component。
+`platform.codename`。
 
-`host` 支持两种 component 挂载方式。简写会用 component 名作为 instance 名；显式写法可
+`host` 和 `profile` 支持两种 component 挂载方式。简写会用 component 名作为 instance 名；显式写法可
 自定义 instance 名并传入 input。
 
 <!-- dbf-test:name=component-mount-syntax;commands=validate,plan-offline,component-inspect:base -->
@@ -70,6 +70,84 @@ host "custom_component_mount" {
   }
 }
 ```
+
+#### 在 profile 中挂载 component
+
+`profile` 支持同样的两种挂载写法。DebianForm 先按 import 顺序应用导入 profile 的挂载（包括
+嵌套 import），再应用当前 block 的挂载。instance 名相同的声明会合并：
+
+<!-- dbf-test:name=profile-component-mount-syntax;commands=validate,plan-offline -->
+
+```hcl
+component "time_sync" {}
+
+component "node_exporter" {
+  input "listen_address" {
+    type = string
+  }
+
+  files {
+    file "/etc/default/node-exporter" {
+      content = "ARGS=--web.listen-address=${input.listen_address}\n"
+    }
+  }
+}
+
+component "node_exporter_minimal" {}
+
+profile "monitored" {
+  components = [component.time_sync]
+
+  component "node_exporter" {
+    source = component.node_exporter
+    inputs = {
+      listen_address = "127.0.0.1:9100"
+    }
+  }
+}
+
+host "override_input" {
+  imports = [profile.monitored]
+
+  component "node_exporter" {
+    inputs = {
+      listen_address = "192.0.2.10:9100"
+    }
+  }
+}
+
+host "replace_and_remove" {
+  imports = [profile.monitored]
+
+  component "node_exporter" {
+    source = force(component.node_exporter_minimal)
+  }
+
+  component "time_sync" {
+    source = unset()
+  }
+}
+```
+
+| 声明 | 对继承挂载的影响 |
+| --- | --- |
+| 省略 `source`，或 `source` 相同 | `inputs` 按 key 合并，后面的声明优先。 |
+| `source` 不同 | 报错，并显示两处位置。 |
+| `source = force(component.name)` | 替换整个挂载，包括其 `inputs` 和 `staging_root`。 |
+| `source = unset()` | 移除挂载，不能同时声明其他属性。 |
+| `inputs = { key = unset() }` | 丢弃继承的值，改用 input 的 default。 |
+| `inputs = force({ ... })` | 替换全部继承的 input。 |
+| `staging_root = "/path"` 或 `unset()` | 覆盖或丢弃继承的 staging root。 |
+
+- input 的值整体替换。input 内部的 list、map 和 object 不会合并，`before()` / `after()` 不能用来
+  覆盖继承的 input。
+- 如果导入的 profile 都没有挂载该 instance，省略 `source` 或使用 `source = unset()` 会报错。
+- 如果两个导入的 profile 用同一 instance 名挂载了不同 component，host 可用 `force()` 或
+  `unset()` 解决冲突。
+- 必填 input、类型和 validation 在合并后按 host 校验。component 中的 `target` 始终是最终 host。
+- resource address 保持为 `host.<host>.components.<instance>...`。把未修改的挂载从 host 移到
+  profile 不会产生 plan 变更；移除或替换挂载产生的删除与直接修改 host 时相同。
+- 挂载涉及 profile 时，错误信息会列出 profile 和 host 的位置。
 
 ### moved
 

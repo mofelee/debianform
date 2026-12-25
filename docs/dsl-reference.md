@@ -22,7 +22,7 @@ directories by `go test ./cmd/dbf`, which runs the commands in each marker.
 | `moved` | Declaratively migrate state from one component instance address to another. |
 | `host "<name>"` | Target-host configuration entry point. |
 
-The `<name>` of a `profile`, `component`, `host`, or explicit `host.component`
+The `<name>` of a `profile`, `component`, `host`, or explicitly mounted component
 instance must be a valid HCL native identifier. Unicode identifiers and hyphens
 after the first character are allowed, for example `主机一` and `edge-1`. Empty
 strings, `.`, `..`, FQDNs, slashes, quotes, and whitespace are invalid labels.
@@ -41,10 +41,9 @@ Both `profile` and `host` support `imports = [profile.name]`. Imported content
 comes first and the current block overlays it. Maps merge recursively, lists
 append with deduplication, and later scalar values replace earlier ones. A
 `profile` cannot declare `system.hostname`, `platform.distribution`,
-`platform.version`, `platform.architecture`, or `platform.codename`, and cannot
-mount a component.
+`platform.version`, `platform.architecture`, or `platform.codename`.
 
-A `host` supports two component-mount forms. The shorthand uses the component
+A `host` or `profile` supports two component-mount forms. The shorthand uses the component
 name as the instance name; the explicit form chooses an instance name and
 passes inputs.
 
@@ -77,6 +76,89 @@ host "custom_component_mount" {
   }
 }
 ```
+
+#### Component mounts in profiles
+
+A `profile` accepts the same two mount forms. DebianForm applies the mounts of
+imported profiles first, in import order and including nested imports, and then
+those of the current block. Declarations with the same instance name are
+combined:
+
+<!-- dbf-test:name=profile-component-mount-syntax;commands=validate,plan-offline -->
+
+```hcl
+component "time_sync" {}
+
+component "node_exporter" {
+  input "listen_address" {
+    type = string
+  }
+
+  files {
+    file "/etc/default/node-exporter" {
+      content = "ARGS=--web.listen-address=${input.listen_address}\n"
+    }
+  }
+}
+
+component "node_exporter_minimal" {}
+
+profile "monitored" {
+  components = [component.time_sync]
+
+  component "node_exporter" {
+    source = component.node_exporter
+    inputs = {
+      listen_address = "127.0.0.1:9100"
+    }
+  }
+}
+
+host "override_input" {
+  imports = [profile.monitored]
+
+  component "node_exporter" {
+    inputs = {
+      listen_address = "192.0.2.10:9100"
+    }
+  }
+}
+
+host "replace_and_remove" {
+  imports = [profile.monitored]
+
+  component "node_exporter" {
+    source = force(component.node_exporter_minimal)
+  }
+
+  component "time_sync" {
+    source = unset()
+  }
+}
+```
+
+| Declaration | Effect on the inherited mount |
+| --- | --- |
+| No `source`, or the same `source` | Merges `inputs` by key; the later declaration wins. |
+| A different `source` | Error that shows both locations. |
+| `source = force(component.name)` | Replaces the mount, including its `inputs` and `staging_root`. |
+| `source = unset()` | Removes the mount. No other attribute is allowed. |
+| `inputs = { key = unset() }` | Drops the inherited value, so the input default applies. |
+| `inputs = force({ ... })` | Replaces all inherited inputs. |
+| `staging_root = "/path"` or `unset()` | Overrides or drops the inherited staging root. |
+
+- An input value is replaced as a whole. Lists, maps, and objects inside an input
+  are not merged, and `before()` / `after()` cannot override an inherited input.
+- Omitting `source`, or using `source = unset()`, is an error when no imported
+  profile mounts that instance.
+- If two imported profiles mount different components under one instance name, the
+  host can settle the conflict with `force()` or `unset()`.
+- Required inputs, types, and validations are checked after merging, for each
+  host. `target` in the component is always the final host.
+- Resource addresses remain `host.<host>.components.<instance>...`. Moving an
+  unchanged mount from a host to a profile plans no changes. Removing or replacing
+  a mount plans the same deletions as editing the host directly.
+- Errors about a mount that involves a profile list the profile and host locations.
 
 ### moved
 

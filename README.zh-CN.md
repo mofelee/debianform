@@ -245,9 +245,9 @@ DebianForm 的用户层只写 `host`、`profile`、`component`、`locals`、`var
   SSH 连接、远端 state 和 lock。
 - `profile` 是不可传参的基础配置片段，用来沉淀可复用的主机配置。profile 可以被
   profile 或 host import；被 import 的内容先合并，当前 profile/host 后合并并覆盖
-  同名字段。
+  同名字段。profile 也可以挂载 component。
 - `component` 是可传参的复用部署单元，用来封装一组资源、公开 typed input，并可选择
-  声明 artifact 下载、构建和安装。component 只有被 host 挂载后才会展开；它没有 host
+  声明 artifact 下载、构建和安装。component 只有被 host 直接或通过 profile 挂载后才会展开；它没有 host
   的完整语义，也不会独立执行。
 - `script` / `on_change` 是 component 的内部运行生命周期：component 可以声明文件变更后
   需要执行的 reload/restart/activate 脚本，host 只负责挂载 component 和传入 input。
@@ -425,6 +425,7 @@ Docker 官方源和跨架构 component 依赖目标 platform facts。真实主�
 - `examples/mihomo.dbf.hcl`
 - `examples/nftables.dbf.hcl`
 - `examples/plan-preview.dbf.hcl`
+- `examples/profile-components.dbf.hcl`
 - `examples/profile-merge.dbf.hcl`
 - `examples/realistic-systemd-app.dbf.hcl`
 - `examples/shadowsocks-rust.dbf.hcl`

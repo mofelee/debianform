@@ -8,6 +8,11 @@ DebianForm 的所有重要变更都会记录在此文件中。
 
 ## 未发布
 
+- profile 现在可以用 `components = [...]` 和 `component "name" { ... }` 挂载 component，也支持嵌套
+  import。host 或后面的 profile 可省略 `source` 来覆盖单个 input，用
+  `source = force(component.name)` 替换挂载，用 `source = unset()` 移除挂载。同一 instance 的
+  source 不同时会报错，并显示两处位置。resource address 不变，因此把未修改的挂载从 host 移到
+  profile 不会产生 plan 变更。设为 `unset()` 的 input 现在使用 default；此前 nullable input 会变为 null。
 - 为 `systemd.networkd` 的 netdev 新增 `activation.recreate`。netdev 内容变化时，apply 会删除列出的
   链路，只 reload 一次 networkd，并为每条链路最多等待 30 秒，然后执行 reconfigure operation 和
   `post_reload` script。它用于应用 networkd 不会在已有链路上更新的设置，例如 WireGuard 的 MTU 或

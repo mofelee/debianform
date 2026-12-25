@@ -90,7 +90,7 @@ the prior 20-case baseline. The current 25-case gate additionally requires `comp
 | --- | --- | --- |
 | `variable` | Beta | type/default/description/nullable/sensitive/ephemeral/deprecated/validation; `const` currently appears as metadata. |
 | `locals` | Beta | Local expressions and value reuse. |
-| `profile` | Beta | Imports, domain blocks, and assertions for host configuration reuse. |
+| `profile` | Beta | Imports, domain blocks, component mounts, and assertions for host configuration reuse. |
 | `component` | Beta | binary/file/archive/ca_certificate/source artifacts, typed inputs, and validation. |
 | `host` | Beta | Primary entry point carrying SSH, state, system, and domain blocks. |
 
@@ -197,6 +197,7 @@ the prior 20-case baseline. The current 25-case gate additionally requires `comp
 | `examples/component-binary.dbf.hcl` | Beta | Binary artifact; replace SHA-256 before a real apply. |
 | `examples/component-source-build.dbf.hcl` | Beta | Source-build component. |
 | `examples/component-inputs.dbf.hcl` | Beta | Typed inputs, validation, sensitive data. |
+| `examples/profile-components.dbf.hcl` | Beta | Component mounts in profiles with host input override, replacement, and removal. |
 | `examples/component-script-on-change.dbf.hcl` | Beta | Component `files.file.on_change` script operation. |
 | `examples/shared-networkd-reload.dbf.hcl` | Beta | Two components' raw networkd files share one host-scoped reload script. |
 | `examples/debian12-amd64.dbf.hcl` | Beta | Bookworm amd64 platform assertion and offline-plan smoke. |

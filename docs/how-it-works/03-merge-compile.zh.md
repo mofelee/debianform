@@ -53,6 +53,7 @@ host 和 profile 的关系在 compile 阶段处理。大致流程：
 3. 把 profile body 叠加到当前 raw value。
 4. 最后把 host 自己的 body 叠加上去。
 5. 收集 profile assert 和 host assert。
+6. 用 `mergeComponentMounts` 按同样的顺序合并 component 挂载。
 
 `resolveProfile` 带有 cache 和 visiting 标记，用来避免重复解析和检测循环引用。
 
@@ -90,7 +91,11 @@ host 和 profile 的关系在 compile 阶段处理。大致流程：
 component 在 parser 层保留模板 body、input 定义和 artifact 定义。merge 层做两类事情：
 
 1. `componentTemplateSpecs`：把 component 模板元数据编译成 `ir.ComponentTemplateSpec`。
-2. `instantiateComponents`：把 host 上的 component instance 和 inputs 实例化成 host 下的资源 spec。
+2. `instantiateComponents`：把 host 合并后的 component 挂载和 inputs 实例化成 host 下的资源 spec。
+
+`mergeComponentMounts` 在实例化之前运行。它先应用每个导入 profile 的声明，再应用 host 的声明，
+因此必填 input、validation 和 `target` 只针对最终 host 求值。每个挂载都保留各处声明的源码位置，
+供诊断信息使用。
 
 输入会经过：
 

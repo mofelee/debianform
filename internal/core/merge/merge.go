@@ -64,6 +64,7 @@ func CompileWithOptions(cfg *parser.Config, opts CompileOptions) (*ir.Program, e
 		host := cfg.Hosts[name]
 		raw := parser.MapValue(nil, host.Source)
 		asserts := []parser.Assert{}
+		declarations := [][]parser.ComponentInstance{}
 		for _, importName := range host.Imports {
 			profile, err := compiler.resolveProfile(importName, nil)
 			if err != nil {
@@ -75,12 +76,17 @@ func CompileWithOptions(cfg *parser.Config, opts CompileOptions) (*ir.Program, e
 			}
 			raw = merged
 			asserts = append(asserts, profile.Asserts...)
+			declarations = append(declarations, profile.Mounts...)
 		}
 		merged, err := Merge(raw, host.Body)
 		if err != nil {
 			return nil, fmt.Errorf("%s:%d: host %q: %w", host.Source.File, host.Source.Line, host.Name, err)
 		}
 		asserts = append(asserts, host.Asserts...)
+		mounts, err := mergeComponentMounts(host, append(declarations, host.Components))
+		if err != nil {
+			return nil, err
+		}
 		spec, err := compiler.buildHostSpec(host, merged)
 		if err != nil {
 			return nil, err
@@ -100,11 +106,11 @@ func CompileWithOptions(cfg *parser.Config, opts CompileOptions) (*ir.Program, e
 			return nil, err
 		}
 		if opts.ValidateRuntimeTemplates {
-			if err := compiler.validateRuntimeComponentTemplates(host.Components, spec); err != nil {
+			if err := compiler.validateRuntimeComponentTemplates(mounts, spec); err != nil {
 				return nil, err
 			}
 		} else if !opts.SkipComponents {
-			components, err := compiler.instantiateComponents(host.Components, spec)
+			components, err := compiler.instantiateComponents(mounts, spec)
 			if err != nil {
 				return nil, err
 			}
@@ -197,4 +203,7 @@ type compiler struct {
 type resolvedProfile struct {
 	Body    parser.Value
 	Asserts []parser.Assert
+	// Mounts holds the component mounts of the imported profiles and then of the
+	// profile itself, one entry per block, in the order they are applied.
+	Mounts [][]parser.ComponentInstance
 }

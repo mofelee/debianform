@@ -88,7 +88,7 @@ raw policy route/rule 生效和清理。上述 CI run 和三个 gates 保留了�
 | --- | --- | --- |
 | `variable` | Beta | 支持 type/default/description/nullable/sensitive/ephemeral/deprecated/validation；`const` 当前作为 metadata 输出。 |
 | `locals` | Beta | 支持本地表达式和值复用。 |
-| `profile` | Beta | 支持 imports、domain block 和 assert；用于 host 配置复用。 |
+| `profile` | Beta | 支持 imports、domain block、component 挂载和 assert；用于 host 配置复用。 |
 | `component` | Beta | 支持 binary/file/archive/ca_certificate/source artifact，以及 typed input 和 validation。 |
 | `host` | Beta | 当前主入口；承载 SSH、state、system 和各领域 block。 |
 
@@ -195,6 +195,7 @@ raw policy route/rule 生效和清理。上述 CI run 和三个 gates 保留了�
 | `examples/component-binary.dbf.hcl` | Beta | binary artifact，真实 apply 前需替换 sha256。 |
 | `examples/component-source-build.dbf.hcl` | Beta | source build component。 |
 | `examples/component-inputs.dbf.hcl` | Beta | typed input、validation、sensitive。 |
+| `examples/profile-components.dbf.hcl` | Beta | 在 profile 中挂载 component，并在 host 上覆盖 input、替换或移除挂载。 |
 | `examples/component-script-on-change.dbf.hcl` | Beta | component 内 `files.file.on_change` 触发 script operation。 |
 | `examples/shared-networkd-reload.dbf.hcl` | Beta | 两个 component 的 raw networkd 文件共享一个 host-scoped reload script。 |
 | `examples/debian12-amd64.dbf.hcl` | Beta | Bookworm amd64 platform assertion 和 `plan --offline` smoke。 |
