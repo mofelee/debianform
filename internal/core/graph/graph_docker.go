@@ -2,6 +2,7 @@ package graph
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -614,7 +615,27 @@ func dockerComposeProjectDesired(compose ir.DockerComposeSpec) map[string]any {
 		}
 		desired["env_files"] = envFiles
 	}
+	if compose.State == "running" {
+		desired["content_digest"] = dockerComposeContentDigest(compose)
+	}
 	return desired
+}
+
+// dockerComposeContentDigest identifies the content that running containers must
+// be converged with. Stopped and absent projects omit it: they have nothing to
+// converge, and starting them changes the desired state anyway. The digest
+// covers all files together, so the project does not repeat the hash of a
+// single, usually sensitive, env file.
+func dockerComposeContentDigest(compose ir.DockerComposeSpec) string {
+	lines := []string{}
+	if compose.File != nil {
+		lines = append(lines, compose.File.Summary.SHA256+"  "+compose.File.Path)
+	}
+	for _, file := range compose.EnvFiles {
+		lines = append(lines, file.Summary.SHA256+"  "+file.Path)
+	}
+	sort.Strings(lines)
+	return contentSummary([]byte(strings.Join(lines, "\n"))).SHA256
 }
 
 func dockerComposeFileNode(hostName, address, composeName string, item ir.DockerComposeFileSpec, summary string, deps []string) (string, Node) {

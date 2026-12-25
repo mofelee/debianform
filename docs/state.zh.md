@@ -57,6 +57,16 @@ systemd unit、APT source/signing key 或 nftables content 不会写入 state。
 命令日志和 lock 租约同样不会写入 state。敏感 content 只保存 `content_sha256`、
 `content_bytes` 等摘要字段，用于 drift 比对和 no-op 判断。
 
+运行中的 Docker Compose project 会记录 `content_digest`：对 Compose 文件和 env 文件的路径及内容哈希
+计算出的单个 SHA-256，表示该 project 上一次收敛时使用的内容。与其他内容哈希一样，它不是加密，
+应相应地保护 plan 和 state。
+
+- apply 更新 project 之前会先清空已记录的摘要。如果 apply 失败，即使文件已经写入，下一次 apply 也会
+  再次执行 `docker compose up -d`。
+- 旧版本写入的记录没有该摘要。如果主机上的文件已与配置一致，plan 不显示变更，下一次 apply 会补上摘要。
+  DebianForm 无法判断这类 project 此前是否错过了内容变更；如果错过，请手动执行一次
+  `docker compose up -d`。
+
 ## 读取校验
 
 state 是 ownership 和远端操作目标的安全边界。不存在或内容为空的 state 文件会被视为当前 host 的

@@ -13,6 +13,11 @@ DebianForm 的所有重要变更都会记录在此文件中。
   而不是销毁远端对象。覆盖组件之间、组件与主机之间的移动，以及从 `files.file` 迁移到原生
   `systemd.networkd`。ownership 保持不变；声明为 `ensure = "absent"` 的对象仍会被删除；
   `lifecycle.prevent_destroy` 只阻止真正会销毁对象的 plan。
+- 修复仅 Compose 文件或 `env_file` 内容变化时，运行中的 Docker Compose project 不会收敛的问题。
+  plan 现在会更新 project，apply 按配置的 `pull`、`recreate` 和 `remove_orphans` 选项执行
+  `docker compose up -d`；`up` 失败后，下一次 apply 会重试。stopped 和 absent project 不会被启动。
+  仅升级版本不会更新任何 project，但此前已错过内容变更的 project 需要手动执行一次
+  `docker compose up -d`。
 
 ## v0.11.0
 

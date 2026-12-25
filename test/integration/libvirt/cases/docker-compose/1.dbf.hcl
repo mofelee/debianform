@@ -27,6 +27,8 @@ host "cihost" {
               command: ["sh", "-c", "while true; do echo debianform-compose; sleep 60; done"]
               labels:
                 com.example.debianform: "loop8"
+              env_file:
+                - .env
         YAML
       }
 

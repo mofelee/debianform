@@ -177,6 +177,19 @@ ssh manual1 'docker compose -p manualapp -f /opt/debianform-compose-manual/compo
 
 `apply` runs `docker compose up -d --pull missing` again, and `check` returns to no changes.
 
+## Change the Compose or Env Content
+
+Edit only the YAML or the `env_file` content in `site.dbf.hcl`, for example the `TOKEN` value, and
+run `dbf plan`. It shows both the changed file and the project:
+
+```text
+~ host.manual1.docker.compose["manualapp"].project
+  update docker compose project manualapp
+```
+
+`dbf apply` writes the file and runs `docker compose up -d`, and Compose recreates the affected
+containers. No manual restart is needed.
+
 ## Complete Chapter Command Sequence
 
 ```bash

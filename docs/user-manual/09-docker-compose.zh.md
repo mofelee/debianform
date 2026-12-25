@@ -167,6 +167,18 @@ ssh manual1 'docker compose -p manualapp -f /opt/debianform-compose-manual/compo
 
 `apply` 会重新执行 `docker compose up -d --pull missing`，然后 `check` 回到 no changes。
 
+## 修改 Compose 或 env 内容
+
+只修改 `site.dbf.hcl` 中的 YAML 或 `env_file` 内容（例如 `TOKEN` 的值），然后运行 `dbf plan`。
+plan 会同时显示变化的文件和 project：
+
+```text
+~ host.manual1.docker.compose["manualapp"].project
+  update docker compose project manualapp
+```
+
+`dbf apply` 会写入文件并执行 `docker compose up -d`，由 Compose 重建受影响的 container，无需手动重启。
+
 ## 本章完整命令
 
 ```bash

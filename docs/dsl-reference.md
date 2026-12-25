@@ -870,6 +870,16 @@ Fields of `compose "<name>"`:
 | `group` | `"root"` | File group. |
 | `mode` | File `"0644"`; env_file `"0600"` | Four-digit octal string. |
 
+When the content of `file` or any `env_file` changes, whether it comes from
+`content` or `source`, the plan also updates a `running` project. Apply writes the
+files, validates them, and runs `docker compose up -d` with the configured `pull`,
+`recreate`, and `remove_orphans` options. With `recreate = "auto"`, Compose decides
+which containers to recreate; with `"never"`, existing containers keep their old
+configuration. Changing only `owner`, `group`, or `mode` does not update the
+project. Content changes do not start a `stopped` or `absent` project; the new
+content takes effect when it runs again. Other files that containers bind-mount
+are not tracked.
+
 Fields of `compose.service`:
 
 | Field | Default | Description |

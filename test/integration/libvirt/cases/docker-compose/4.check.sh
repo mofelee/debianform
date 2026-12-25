@@ -1,8 +1,7 @@
-assert_remote "compose directory and generated unit were destroyed after removal from config" \
-  "test ! -e /opt/debianform-compose-app && test ! -e /etc/systemd/system/debianform-compose-app.service"
-assert_remote "docker compose final state contains no managed resources" \
-  "grep -F '\"resources\": {}' /var/lib/debianform-integration/docker-compose-state.json"
-run_remote "remove docker compose integration state backend after verification" \
-  "rm -rf /var/lib/debianform-integration /var/lock/debianform-integration"
-assert_remote "docker compose integration state backend cleanup completed" \
-  "test ! -e /var/lib/debianform-integration && test ! -e /var/lock/debianform-integration"
+python3 "$CASE_DIR/assert-project-update.py" "$LOG_DIR/4.pre-apply-plan.json" 'env_file["app"]'
+assert_remote "an env file change reached the running container" \
+  "docker compose -p app -f /opt/debianform-compose-app/compose.yaml exec -T web sh -c 'test \"\$TOKEN\" = loop8-rotated-value'"
+assert_remote_file_excludes "compose state does not contain the rotated env value" \
+  "loop8-rotated-value" /var/lib/debianform-integration/docker-compose-state.json
+assert_local_tree_excludes "plans and logs do not contain env values" "TOKEN=" "$LOG_DIR"
+assert_local_tree_excludes "plans and logs do not contain the rotated env value" "loop8-rotated-value" "$LOG_DIR"

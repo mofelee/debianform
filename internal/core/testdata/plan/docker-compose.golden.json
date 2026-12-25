@@ -547,6 +547,15 @@
         "children": [
           {
             "path": [
+              "content_digest"
+            ],
+            "kind": "scalar",
+            "action": "create",
+            "sensitive": false,
+            "after": "b5900ca2dad2083e2889725e1fac8d3f97ba9d3ad2f96f9e1044b4875b8cc584"
+          },
+          {
+            "path": [
               "directory"
             ],
             "kind": "scalar",

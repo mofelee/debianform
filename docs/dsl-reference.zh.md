@@ -814,6 +814,13 @@ map，不能含 sensitive/ephemeral 值。
 | `group` | `"root"` | 文件 group。 |
 | `mode` | file `"0644"`，env_file `"0600"` | 四位八进制字符串。 |
 
+`file` 或任一 `env_file` 的内容变化时（无论来自 `content` 还是 `source`），plan 也会更新
+`running` 状态的 project。apply 先写入文件并校验，再按配置的 `pull`、`recreate` 和
+`remove_orphans` 选项执行 `docker compose up -d`。`recreate = "auto"` 时由 Compose 决定重建哪些
+container；`"never"` 时现有 container 保留旧配置。只修改 `owner`、`group` 或 `mode` 不会更新
+project。内容变化不会启动 `stopped` 或 `absent` 的 project，新内容在其再次运行时生效。
+container 通过 bind mount 使用的其他文件不受跟踪。
+
 `compose.service` 字段：
 
 | 字段 | 默认 | 说明 |

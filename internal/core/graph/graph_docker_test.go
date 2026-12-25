@@ -2,6 +2,9 @@ package graph
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -943,5 +946,60 @@ host "server1" {
 	projectDeps := dependsOnFor(resourceGraph, `host.server1.docker.compose["app"].project`)
 	if containsString(projectDeps, `host.server1.docker.service["docker"]`) {
 		t.Fatalf("source custom compose project deps = %#v, want no docker service dependency", projectDeps)
+	}
+}
+
+func TestCompileDockerComposeProjectContentDigest(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "app.env")
+	if err := os.WriteFile(source, []byte("TOKEN=one\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	digest := func(state, compose, env string) string {
+		t.Helper()
+		resourceGraph := compileGraphInline(t, fmt.Sprintf(`
+host "server1" {
+  docker {
+    enable = true
+    package { source = "none" }
+    compose "app" {
+      state     = %q
+      directory = "/opt/app"
+      file {
+        path    = "/opt/app/compose.yaml"
+        content = %q
+      }
+      env_file "app" {
+        path = "/opt/app/.env"
+        %s
+      }
+    }
+  }
+}
+`, state, compose, env))
+		project := nodeFor(resourceGraph, `host.server1.docker.compose["app"].project`)
+		if project == nil {
+			t.Fatal("compose project node missing")
+		}
+		value, _ := project.Desired["content_digest"].(string)
+		return value
+	}
+
+	base := digest("running", "services: {}\n", `content = "TOKEN=one\n"`)
+	if base == "" {
+		t.Fatal("running project has no content digest")
+	}
+	if got := digest("running", "services: {}\n", fmt.Sprintf("source = %q", source)); got != base {
+		t.Fatalf("source digest = %q, want the digest of the same inline content %q", got, base)
+	}
+	if digest("running", "services: {web: {}}\n", `content = "TOKEN=one\n"`) == base {
+		t.Fatal("digest ignores the compose file")
+	}
+	if digest("running", "services: {}\n", `content = "TOKEN=two\n"`) == base {
+		t.Fatal("digest ignores the env file")
+	}
+	for _, state := range []string{"stopped", "absent"} {
+		if got := digest(state, "services: {}\n", `content = "TOKEN=one\n"`); got != "" {
+			t.Fatalf("%s project has content digest %q", state, got)
+		}
 	}
 }

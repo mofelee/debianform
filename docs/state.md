@@ -64,6 +64,19 @@ excluded. Sensitive content is represented only by summary fields such as
 `content_sha256` and `content_bytes`, which support drift comparison and no-op
 detection.
 
+A running Docker Compose project records `content_digest`, one SHA-256 over the
+paths and content hashes of its Compose file and env files. It identifies the
+content that the project was last converged with. Like other content hashes, it
+is not encryption, so protect plans and state accordingly.
+
+- Before an apply updates the project, the recorded digest is cleared. If the
+  apply fails, the next one runs `docker compose up -d` again, even if the
+  files are already written.
+- A record written by an earlier version has no digest. If the files on the host
+  already match the configuration, plan reports no change and the next apply adds
+  the digest. DebianForm cannot tell whether such a project missed an earlier
+  content change; if it did, run `docker compose up -d` once by hand.
+
 ## Read Validation
 
 State is the safety boundary for ownership and remote operation targets. A
