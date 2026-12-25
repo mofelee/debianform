@@ -8,6 +8,16 @@ This project follows semantic versioning after the public beta line begins.
 
 ## Unreleased
 
+- Added collection, string, and CIDR functions to expressions: `merge`, `concat`, `length`,
+  `contains`, `keys`, `values`, `flatten`, `distinct`, `sort`, `join`, `split`, `format`, `replace`,
+  `trimspace`, `cidrhost`, `cidrnetmask`, and `cidrsubnet`. They also work in `validation` conditions
+  and `templatefile()` templates, where `jsonencode` and `toset` are now available too. The CIDR
+  functions support IPv4 and IPv6. Results keep sensitive and ephemeral marks. `length` in
+  `validation` now also accepts maps, objects, and strings.
+- Fixed elements of a computed map or list losing their sensitive and ephemeral marks when read
+  separately, for example with `inputs = var.settings`. Such values could appear in plans. Sensitive
+  values passed to a component input that is not declared `sensitive` are now redacted in the compiled
+  host spec, and a sensitive map key is reported as an error instead of crashing.
 - Profiles can now mount components with `components = [...]` and `component "name" { ... }`,
   including through nested imports. A host or later profile overrides individual inputs by omitting
   `source`, replaces a mount with `source = force(component.name)`, and removes it with

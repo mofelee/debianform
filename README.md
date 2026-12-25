@@ -426,6 +426,7 @@ Runnable examples covered by this README:
 - `examples/debian12-amd64.dbf.hcl`
 - `examples/docker-minimal.dbf.hcl`
 - `examples/docker-official-mirror.dbf.hcl`
+- `examples/expression-functions.dbf.hcl`
 - `examples/files-plan-preview.dbf.hcl`
 - `examples/fleet.dbf.hcl`
 - `examples/mihomo.dbf.hcl`

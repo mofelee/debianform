@@ -2,14 +2,9 @@ package parser
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/hashicorp/hcl/v2"
-	"github.com/hashicorp/hcl/v2/ext/tryfunc"
 	"github.com/zclconf/go-cty/cty"
-	"github.com/zclconf/go-cty/cty/convert"
-	"github.com/zclconf/go-cty/cty/function"
-	"github.com/zclconf/go-cty/cty/function/stdlib"
 )
 
 func validateVariableValues(cfg *Config) error {
@@ -41,7 +36,7 @@ func EvaluateVariableValidations(variable Variable, value Value) error {
 				variable.Name: converted,
 			}),
 		},
-		Functions: validationFunctions(),
+		Functions: ValidationFunctions(),
 	}
 	for i, validation := range variable.Validations {
 		if err := validateVariableValidationReferences(variable, validation); err != nil {
@@ -83,164 +78,4 @@ func validateVariableValidationReferences(variable Variable, validation Variable
 		}
 	}
 	return nil
-}
-
-func validationFunctions() map[string]function.Function {
-	return map[string]function.Function{
-		"length":     stdlib.LengthFunc,
-		"contains":   validationContainsFunction(),
-		"startswith": validationStartsWithFunction(),
-		"endswith":   validationEndsWithFunction(),
-		"alltrue":    validationAllTrueFunction(),
-		"anytrue":    validationAnyTrueFunction(),
-		"distinct":   stdlib.DistinctFunc,
-		"sort":       stdlib.SortFunc,
-		"keys":       stdlib.KeysFunc,
-		"values":     stdlib.ValuesFunc,
-		"flatten":    stdlib.FlattenFunc,
-		"toset":      validationToSetFunction(),
-		"tonumber":   stdlib.MakeToFunc(cty.Number),
-		"tostring":   stdlib.MakeToFunc(cty.String),
-		"tobool":     stdlib.MakeToFunc(cty.Bool),
-		"regex":      stdlib.RegexFunc,
-		"can":        tryfunc.CanFunc,
-	}
-}
-
-func validationStartsWithFunction() function.Function {
-	return function.New(&function.Spec{
-		Params: []function.Parameter{
-			{Name: "str", Type: cty.String},
-			{Name: "prefix", Type: cty.String},
-		},
-		Type: function.StaticReturnType(cty.Bool),
-		Impl: func(args []cty.Value, _ cty.Type) (cty.Value, error) {
-			return cty.BoolVal(strings.HasPrefix(args[0].AsString(), args[1].AsString())), nil
-		},
-	})
-}
-
-func validationEndsWithFunction() function.Function {
-	return function.New(&function.Spec{
-		Params: []function.Parameter{
-			{Name: "str", Type: cty.String},
-			{Name: "suffix", Type: cty.String},
-		},
-		Type: function.StaticReturnType(cty.Bool),
-		Impl: func(args []cty.Value, _ cty.Type) (cty.Value, error) {
-			return cty.BoolVal(strings.HasSuffix(args[0].AsString(), args[1].AsString())), nil
-		},
-	})
-}
-
-func validationAllTrueFunction() function.Function {
-	return validationBoolCollectionFunction("alltrue", true)
-}
-
-func validationAnyTrueFunction() function.Function {
-	return validationBoolCollectionFunction("anytrue", false)
-}
-
-func validationBoolCollectionFunction(name string, all bool) function.Function {
-	return function.New(&function.Spec{
-		Params: []function.Parameter{
-			{Name: "collection", Type: cty.DynamicPseudoType},
-		},
-		Type: function.StaticReturnType(cty.Bool),
-		Impl: func(args []cty.Value, _ cty.Type) (cty.Value, error) {
-			collection, _ := args[0].UnmarkDeep()
-			if !collection.IsKnown() || collection.IsNull() {
-				return cty.NilVal, fmt.Errorf("%s() collection must be known and non-null", name)
-			}
-			ty := collection.Type()
-			if !ty.IsTupleType() && !ty.IsListType() && !ty.IsSetType() {
-				return cty.NilVal, fmt.Errorf("%s() collection must be a list, tuple, or set", name)
-			}
-			for it := collection.ElementIterator(); it.Next(); {
-				_, item := it.Element()
-				item, _ = item.UnmarkDeep()
-				if !item.IsKnown() || item.IsNull() || !item.Type().Equals(cty.Bool) {
-					return cty.NilVal, fmt.Errorf("%s() entries must be booleans", name)
-				}
-				if all && item.False() {
-					return cty.BoolVal(false), nil
-				}
-				if !all && item.True() {
-					return cty.BoolVal(true), nil
-				}
-			}
-			return cty.BoolVal(all), nil
-		},
-	})
-}
-
-func validationContainsFunction() function.Function {
-	return function.New(&function.Spec{
-		Params: []function.Parameter{
-			{Name: "collection", Type: cty.DynamicPseudoType},
-			{Name: "value", Type: cty.DynamicPseudoType},
-		},
-		Type: function.StaticReturnType(cty.Bool),
-		Impl: func(args []cty.Value, _ cty.Type) (cty.Value, error) {
-			collection, _ := args[0].UnmarkDeep()
-			needle, _ := args[1].UnmarkDeep()
-			if !collection.IsKnown() || collection.IsNull() {
-				return cty.NilVal, fmt.Errorf("contains() collection must be known and non-null")
-			}
-			ty := collection.Type()
-			if !ty.IsTupleType() && !ty.IsListType() && !ty.IsSetType() {
-				return cty.NilVal, fmt.Errorf("contains() collection must be a list, tuple, or set")
-			}
-			for it := collection.ElementIterator(); it.Next(); {
-				_, item := it.Element()
-				item, _ = item.UnmarkDeep()
-				if item.RawEquals(needle) {
-					return cty.BoolVal(true), nil
-				}
-			}
-			return cty.BoolVal(false), nil
-		},
-	})
-}
-
-func validationToSetFunction() function.Function {
-	return function.New(&function.Spec{
-		Params: []function.Parameter{
-			{Name: "value", Type: cty.DynamicPseudoType},
-		},
-		Type: function.StaticReturnType(cty.Set(cty.String)),
-		Impl: func(args []cty.Value, _ cty.Type) (cty.Value, error) {
-			value, _ := args[0].UnmarkDeep()
-			if !value.IsKnown() || value.IsNull() {
-				return cty.NilVal, fmt.Errorf("toset() argument must be known and non-null")
-			}
-			ty := value.Type()
-			if !ty.IsTupleType() && !ty.IsListType() && !ty.IsSetType() {
-				return cty.NilVal, fmt.Errorf("toset() argument must be a list, tuple, or set")
-			}
-			seen := map[string]struct{}{}
-			out := []cty.Value{}
-			for it := value.ElementIterator(); it.Next(); {
-				_, item := it.Element()
-				item, _ = item.UnmarkDeep()
-				if !item.IsKnown() || item.IsNull() {
-					return cty.NilVal, fmt.Errorf("toset() entries must be known and non-null")
-				}
-				converted, err := convert.Convert(item, cty.String)
-				if err != nil {
-					return cty.NilVal, fmt.Errorf("toset() entries must be convertible to string: %w", err)
-				}
-				key := converted.AsString()
-				if _, ok := seen[key]; ok {
-					continue
-				}
-				seen[key] = struct{}{}
-				out = append(out, cty.StringVal(key))
-			}
-			if len(out) == 0 {
-				return cty.SetValEmpty(cty.String), nil
-			}
-			return cty.SetVal(out), nil
-		},
-	})
 }

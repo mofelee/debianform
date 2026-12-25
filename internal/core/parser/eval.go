@@ -74,6 +74,9 @@ func evalValue(expr hcl.Expression, ctx EvalContext, source ir.SourceRef) (Value
 			if containsMark(keyValue, EphemeralMark) {
 				return Value{}, fmt.Errorf("%s:%d: map key cannot use ephemeral values", source.File, pair.Key.Range().Start.Line)
 			}
+			if keyValue.IsMarked() {
+				return Value{}, fmt.Errorf("%s:%d: map key cannot use sensitive values", source.File, pair.Key.Range().Start.Line)
+			}
 			keyValue, err = convert.Convert(keyValue, cty.String)
 			if err != nil {
 				return Value{}, fmt.Errorf("%s:%d: map key must be a string: %w", source.File, pair.Key.Range().Start.Line, err)
@@ -180,12 +183,7 @@ func hclEvalContext(ctx EvalContext) (*hcl.EvalContext, error) {
 
 	return &hcl.EvalContext{
 		Variables: vars,
-		Functions: map[string]function.Function{
-			"file":         fileFunction(ctx.ModuleDir),
-			"jsonencode":   jsonencodeFunction(),
-			"templatefile": templatefileFunction(ctx.ModuleDir),
-			"toset":        tosetFunction(),
-		},
+		Functions: expressionFunctions(ctx.ModuleDir),
 	}, nil
 }
 
@@ -284,9 +282,19 @@ func ctyToValue(value cty.Value, source ir.SourceRef) (Value, error) {
 	if err := rejectEphemeralCollectionKeys(value); err != nil {
 		return Value{}, fmt.Errorf("%s:%d:%s: %w", source.File, source.Line, source.Path, err)
 	}
-	sensitive := value.ContainsMarked()
-	ephemeral := containsMark(value, EphemeralMark)
-	value, _ = value.UnmarkDeep()
+	return markedCtyToValue(value, source, false, false)
+}
+
+// markedCtyToValue records marks on the elements that carry them, because
+// consumers such as component inputs read collection elements separately. A mark
+// on a collection also applies to all its elements. A collection is Sensitive if
+// anything in it is marked, but Ephemeral only if it is marked as a whole: that
+// would make its keys ephemeral, which later references reject.
+func markedCtyToValue(value cty.Value, source ir.SourceRef, parentSensitive, parentEphemeral bool) (Value, error) {
+	elementsSensitive := parentSensitive || value.IsMarked()
+	sensitive := elementsSensitive || value.ContainsMarked()
+	ephemeral := parentEphemeral || value.HasMark(EphemeralMark)
+	value, _ = value.Unmark()
 	if !value.IsKnown() {
 		return Value{}, fmt.Errorf("%s:%d: unknown values are not supported", source.File, source.Line)
 	}
@@ -313,7 +321,7 @@ func ctyToValue(value cty.Value, source ir.SourceRef) (Value, error) {
 			_, item := it.Element()
 			itemSource := source
 			itemSource.Path = fmt.Sprintf("%s[%d]", source.Path, i)
-			converted, err := ctyToValue(item, itemSource)
+			converted, err := markedCtyToValue(item, itemSource, elementsSensitive, ephemeral)
 			if err != nil {
 				return Value{}, err
 			}
@@ -328,7 +336,7 @@ func ctyToValue(value cty.Value, source ir.SourceRef) (Value, error) {
 			key, item := it.Element()
 			itemSource := source
 			itemSource.Path = fmt.Sprintf("%s[%q]", source.Path, key.AsString())
-			converted, err := ctyToValue(item, itemSource)
+			converted, err := markedCtyToValue(item, itemSource, elementsSensitive, ephemeral)
 			if err != nil {
 				return Value{}, err
 			}
@@ -415,7 +423,10 @@ func templatefileFunction(moduleDir string) function.Function {
 			if diags.HasErrors() {
 				return cty.NilVal, fmt.Errorf("templatefile() parse %s: %s", path, diags.Error())
 			}
-			rendered, diags := expr.Value(&hcl.EvalContext{Variables: variables})
+			rendered, diags := expr.Value(&hcl.EvalContext{
+				Variables: variables,
+				Functions: templateFunctions(),
+			})
 			if diags.HasErrors() {
 				return cty.NilVal, fmt.Errorf("templatefile() render %s: %s", path, diags.Error())
 			}

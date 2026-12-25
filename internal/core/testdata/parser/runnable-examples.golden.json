@@ -180,6 +180,37 @@
     ]
   },
   {
+    "fixture": "../../../examples/expression-functions.dbf.hcl",
+    "locals": [
+      "base_modules",
+      "common_labels",
+      "labels",
+      "link_prefix",
+      "link_prefix_v6",
+      "local_address",
+      "local_address_v6",
+      "peer_address",
+      "peer_address_v6",
+      "site_prefix_v6"
+    ],
+    "components": [
+      "link_info"
+    ],
+    "hosts": [
+      {
+        "name": "router1",
+        "components": [
+          "link=link_info"
+        ],
+        "body_keys": [
+          "kernel",
+          "platform",
+          "systemd"
+        ]
+      }
+    ]
+  },
+  {
     "fixture": "../../../examples/files-plan-preview.dbf.hcl",
     "hosts": [
       {

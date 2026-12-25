@@ -420,6 +420,7 @@ Docker 官方源和跨架构 component 依赖目标 platform facts。真实主�
 - `examples/debian12-amd64.dbf.hcl`
 - `examples/docker-minimal.dbf.hcl`
 - `examples/docker-official-mirror.dbf.hcl`
+- `examples/expression-functions.dbf.hcl`
 - `examples/files-plan-preview.dbf.hcl`
 - `examples/fleet.dbf.hcl`
 - `examples/mihomo.dbf.hcl`
