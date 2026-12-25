@@ -115,7 +115,7 @@ the prior 20-case baseline. The current 25-case gate additionally requires `comp
 | `systemd.timer` | Preview | Structured `.timer` generation and timer enabled/state. | Merge/graph tests, `fleet` example, and `systemd-extensions` integration case. |
 | `systemd.resolved` | Preview | `/etc/systemd/resolved.conf.d/debianform.conf` drop-in and optional service management/restart. | Merge/graph tests, `fleet` example, and `systemd-extensions` case. |
 | `systemd.journald` | Preview | `/etc/systemd/journald.conf.d/debianform.conf` drop-in and journald reload/restart. | Merge/graph tests, `fleet` example, and `systemd-extensions` case. |
-| `systemd.networkd` | Preview | Compatibility syntax, arbitrary repeated generic sections, raw content/source, WireGuard peers, shared reload, interface reconfigure, declaration-identity post-reload hooks, and networkd enablement. Ubuntu remains limited to operator-prepared native-networkd targets that pass the read-only active-Netplan preflight. | Generic/raw parser, graph, plan, redaction, and lifecycle tests; BIRD/WireGuard examples; networkd integration cases. |
+| `systemd.networkd` | Preview | Compatibility syntax, arbitrary repeated generic sections, raw content/source, WireGuard peers, shared reload, opt-in link recreation, interface reconfigure, declaration-identity post-reload hooks, and networkd enablement. Ubuntu remains limited to operator-prepared native-networkd targets that pass the read-only active-Netplan preflight. | Generic/raw parser, graph, plan, redaction, and lifecycle tests; BIRD/WireGuard examples; networkd integration cases. |
 | `services` | Beta | systemd service enabled/state with running/stopped/restarted/reloaded. | Service tests and integration cases. |
 | `nftables` | Beta | `/etc/nftables.conf`, snippet files, validation, and activation. | `nftables` integration case. |
 | `docker` | Beta | Docker Engine, daemon, users, and Compose projects. | Docker graph/plan/apply tests and integration cases. |
@@ -211,7 +211,7 @@ the prior 20-case baseline. The current 25-case gate additionally requires `comp
 | `examples/user-group.dbf.hcl` | Beta | Users/groups/directories/files. |
 | `examples/variable-secret-file.dbf.hcl` | Beta | Variable plus sensitive file write. |
 | `examples/wireguard-networkd.dbf.hcl` | Preview | WireGuard networkd component with multiple peers and interfaces; requires local secrets. |
-| `test/integration/libvirt/cases/bird-wireguard-networkd` | Preview | BIRD-owned dummy/WireGuard topology, reviewed networkd output, activation deduplication, drift repair, runtime deletion, and redaction. |
+| `test/integration/libvirt/cases/bird-wireguard-networkd` | Preview | BIRD-owned dummy/WireGuard topology, reviewed networkd output, activation deduplication, drift repair, runtime deletion, and redaction; WireGuard link recreation with runtime MTU and endpoint checks, timeout, and retry. |
 | `test/integration/libvirt/cases/systemd-extensions` | Preview | `service_config`, timer enable/state and firing, resolved/journald drop-ins, drift repair, and removal. |
 | `test/integration/libvirt/cases/script-on-change` | Beta | Script on component-file change, no trigger on no-op, trigger again after configuration update. |
 | `test/integration/libvirt/cases/component-moved` | Beta | Component-prefix state migration, one real file update/operation, retained and removed block convergence, and cleanup. |

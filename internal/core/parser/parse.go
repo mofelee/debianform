@@ -2282,7 +2282,7 @@ func validateNetworkdActivationBlockShape(file, path string, block *hclsyntax.Bl
 	if len(block.Body.Blocks) != 0 {
 		return fmt.Errorf("%s:%d: %s does not support nested blocks", file, block.Body.Blocks[0].TypeRange.Start.Line, path)
 	}
-	allowed := attrSet("reconfigure", "post_reload")
+	allowed := attrSet("recreate", "reconfigure", "post_reload")
 	for name, attr := range block.Body.Attributes {
 		if _, ok := allowed[name]; !ok {
 			return fmt.Errorf("%s:%d: unsupported attribute %s.%s", file, attr.NameRange.Start.Line, path, name)
@@ -2688,7 +2688,7 @@ func parseNetworkdActivationBlock(file, path string, block *hclsyntax.Block, ctx
 		return Value{}, err
 	}
 	values := map[string]Value{}
-	allowed := attrSet("reconfigure", "post_reload")
+	allowed := attrSet("recreate", "reconfigure", "post_reload")
 	for name, attr := range block.Body.Attributes {
 		if _, ok := allowed[name]; !ok {
 			return Value{}, fmt.Errorf("%s:%d: unsupported attribute %s.%s", file, attr.NameRange.Start.Line, path, name)

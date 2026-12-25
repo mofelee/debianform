@@ -77,6 +77,12 @@ is not encryption, so protect plans and state accordingly.
   the digest. DebianForm cannot tell whether such a project missed an earlier
   content change; if it did, run `docker compose up -d` once by hand.
 
+While an apply that [recreates a networkd link](dsl-reference.md#recreating-a-link) is unfinished, the
+affected networkd resources record `activation_pending` in `observed`: the addresses of the operations
+that have not succeeded yet. The list is written before the files change, and each entry is removed when
+its operation succeeds. The next apply resumes the remaining operations and deletes a link only if its
+recreation is still listed.
+
 ## Read Validation
 
 State is the safety boundary for ownership and remote operation targets. A

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -147,7 +148,7 @@ func New(resourceGraph *graph.ResourceGraph, opts Options) Document {
 	}
 
 	operations := make([]OperationNode, 0, len(resourceGraph.Operations))
-	for _, operation := range resourceGraph.Operations {
+	for _, operation := range activeOperations(resourceGraph.Operations) {
 		operations = append(operations, OperationNode{
 			Host:           operation.Host,
 			Address:        operation.Address,
@@ -180,6 +181,31 @@ func New(resourceGraph *graph.ResourceGraph, opts Options) Document {
 		Operations:  operations,
 		Diagnostics: []Diagnostic{},
 	}
+}
+
+// activeOperations returns the operations of an offline plan, which treats
+// every resource as changed.
+func activeOperations(operations []graph.Operation) []graph.Operation {
+	recreated := graph.NetworkdRecreatedLinks(operations)
+	if len(recreated) == 0 {
+		return operations
+	}
+	active := make([]graph.Operation, 0, len(operations))
+	superseded := map[string]bool{}
+	for _, operation := range operations {
+		adapted, ok := operation.WithRecreatedNetworkdLinks(recreated[operation.Host])
+		if !ok {
+			superseded[operation.Address] = true
+			continue
+		}
+		active = append(active, adapted)
+	}
+	for i := range active {
+		active[i].DependsOn = slices.DeleteFunc(slices.Clone(active[i].DependsOn), func(address string) bool {
+			return superseded[address]
+		})
+	}
+	return active
 }
 
 func diffForNode(node graph.Node) DiffNode {

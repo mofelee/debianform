@@ -1351,8 +1351,7 @@ func compileHost(host ir.HostSpec) ([]Node, []Operation, error) {
 	journaldRestartOnChange := false
 	networkdDeleteNames := []string{}
 	networkdSource := ir.SourceRef{}
-	networkdReconfigureTriggers := map[string][]string{}
-	networkdPostReloadTriggers := map[string]*networkdPostReloadGroup{}
+	networkdActivation := newNetworkdActivationTriggers()
 	var networkdEnable *bool
 	networkdEnableSource := ir.SourceRef{}
 	for _, name := range sortedKeys(host.Systemd.Units) {
@@ -1506,7 +1505,7 @@ func compileHost(host ir.HostSpec) ([]Node, []Operation, error) {
 			item := host.Systemd.Networkd.NetDevs[label]
 			address := fmt.Sprintf("host.%s.systemd.networkd.netdev[%s]", host.Name, strconv.Quote(label))
 			networkdTriggers = append(networkdTriggers, address)
-			if err := collectNetworkdActivation(item.Activation, address, "", networkdReconfigureTriggers, networkdPostReloadTriggers); err != nil {
+			if err := networkdActivation.collect(item.Activation, address, "", item.Ensure); err != nil {
 				return nil, nil, err
 			}
 			if item.Ensure == "absent" {
@@ -1518,7 +1517,7 @@ func compileHost(host ir.HostSpec) ([]Node, []Operation, error) {
 			item := host.Systemd.Networkd.Networks[label]
 			address := fmt.Sprintf("host.%s.systemd.networkd.network[%s]", host.Name, strconv.Quote(label))
 			networkdTriggers = append(networkdTriggers, address)
-			if err := collectNetworkdActivation(item.Activation, address, "", networkdReconfigureTriggers, networkdPostReloadTriggers); err != nil {
+			if err := networkdActivation.collect(item.Activation, address, "", item.Ensure); err != nil {
 				return nil, nil, err
 			}
 			deps := networkdNetworkDependencies(item, networkdAddresses)
@@ -1543,7 +1542,7 @@ func compileHost(host ir.HostSpec) ([]Node, []Operation, error) {
 			item := component.Systemd.Networkd.NetDevs[label]
 			address := fmt.Sprintf("%s.systemd.networkd.netdev[%s]", componentPrefix, strconv.Quote(label))
 			networkdTriggers = append(networkdTriggers, address)
-			if err := collectNetworkdActivation(item.Activation, address, component.Name, networkdReconfigureTriggers, networkdPostReloadTriggers); err != nil {
+			if err := networkdActivation.collect(item.Activation, address, component.Name, item.Ensure); err != nil {
 				return nil, nil, err
 			}
 			if item.Ensure == "absent" {
@@ -1560,7 +1559,7 @@ func compileHost(host ir.HostSpec) ([]Node, []Operation, error) {
 			item := component.Systemd.Networkd.Networks[label]
 			address := fmt.Sprintf("%s.systemd.networkd.network[%s]", componentPrefix, strconv.Quote(label))
 			networkdTriggers = append(networkdTriggers, address)
-			if err := collectNetworkdActivation(item.Activation, address, component.Name, networkdReconfigureTriggers, networkdPostReloadTriggers); err != nil {
+			if err := networkdActivation.collect(item.Activation, address, component.Name, item.Ensure); err != nil {
 				return nil, nil, err
 			}
 			deps := networkdNetworkDependencies(item, networkdAddresses)
@@ -1586,13 +1585,15 @@ func compileHost(host ir.HostSpec) ([]Node, []Operation, error) {
 			DependsOn:      dedupeStrings(deps),
 			TriggeredBy:    append([]string(nil), networkdTriggers...),
 			CommandPreview: networkdReloadCommand(networkdDeleteNames),
+			Networkd:       &NetworkdOperation{Reload: true, deleteLinks: networkdDeleteNames},
 			Source:         networkdSource,
 		})
 	}
 	if networkdReloadAddress != "" {
-		reconfigureAddresses := appendNetworkdReconfigureOperations(host.Name, networkdReloadAddress, networkdReconfigureTriggers, networkdSource, &operations)
-		after := append([]string{networkdReloadAddress}, reconfigureAddresses...)
-		if err := appendNetworkdPostReloadOperations(host, networkdPostReloadTriggers, after, &operations); err != nil {
+		after := []string{networkdReloadAddress}
+		after = append(after, appendNetworkdRecreateOperations(host.Name, networkdReloadAddress, networkdActivation.Recreate, networkdSource, &operations)...)
+		after = append(after, appendNetworkdReconfigureOperations(host.Name, after, networkdActivation.Reconfigure, networkdSource, &operations)...)
+		if err := appendNetworkdPostReloadOperations(host, networkdActivation.PostReload, after, &operations); err != nil {
 			return nil, nil, err
 		}
 	}

@@ -62,6 +62,7 @@ type Operation struct {
 	CommandPreview string               `json:"command_preview,omitempty"`
 	ScriptPayload  *ScriptPayload       `json:"-"`
 	Completion     *OperationCompletion `json:"-"`
+	Networkd       *NetworkdOperation   `json:"-"`
 	Source         ir.SourceRef         `json:"source,omitempty"`
 }
 

@@ -15,12 +15,32 @@ type networkdPostReloadGroup struct {
 	Triggers      []string
 }
 
-func collectNetworkdActivation(activation *ir.NetworkdActivationSpec, address, component string, reconfigure map[string][]string, postReload map[string]*networkdPostReloadGroup) error {
+type networkdActivationTriggers struct {
+	Recreate    map[string][]string
+	Reconfigure map[string][]string
+	PostReload  map[string]*networkdPostReloadGroup
+}
+
+func newNetworkdActivationTriggers() networkdActivationTriggers {
+	return networkdActivationTriggers{
+		Recreate:    map[string][]string{},
+		Reconfigure: map[string][]string{},
+		PostReload:  map[string]*networkdPostReloadGroup{},
+	}
+}
+
+func (t networkdActivationTriggers) collect(activation *ir.NetworkdActivationSpec, address, component, ensure string) error {
 	if activation == nil {
 		return nil
 	}
+	if ensure != "absent" {
+		// The reload already removes the link of an absent netdev for good.
+		for _, name := range activation.Recreate {
+			t.Recreate[name] = append(t.Recreate[name], address)
+		}
+	}
 	for _, name := range activation.Reconfigure {
-		reconfigure[name] = append(reconfigure[name], address)
+		t.Reconfigure[name] = append(t.Reconfigure[name], address)
 	}
 	ref := activation.PostReload
 	if ref == nil {
@@ -37,7 +57,7 @@ func collectNetworkdActivation(activation *ir.NetworkdActivationSpec, address, c
 	if ref.Scope == "root" {
 		groupComponent = ""
 	}
-	group, exists := postReload[key]
+	group, exists := t.PostReload[key]
 	if !exists {
 		group = &networkdPostReloadGroup{
 			Component:     groupComponent,
@@ -45,17 +65,17 @@ func collectNetworkdActivation(activation *ir.NetworkdActivationSpec, address, c
 			DeclarationID: ref.DeclarationID,
 			Source:        ref.Source,
 		}
-		postReload[key] = group
+		t.PostReload[key] = group
 	}
 	group.Triggers = append(group.Triggers, address)
 	return nil
 }
 
-func appendNetworkdReconfigureOperations(host, reloadAddress string, triggers map[string][]string, source ir.SourceRef, operations *[]Operation) []string {
+func appendNetworkdReconfigureOperations(host string, after []string, triggers map[string][]string, source ir.SourceRef, operations *[]Operation) []string {
 	addresses := make([]string, 0, len(triggers))
 	for _, name := range sortedKeys(triggers) {
 		address := fmt.Sprintf("host.%s.systemd.networkd.reconfigure[%s]", host, strconv.Quote(name))
-		dependencies := append([]string{reloadAddress}, addresses...)
+		dependencies := append(append([]string(nil), after...), addresses...)
 		*operations = append(*operations, Operation{
 			Host:           host,
 			Address:        address,
@@ -64,6 +84,7 @@ func appendNetworkdReconfigureOperations(host, reloadAddress string, triggers ma
 			DependsOn:      dedupeStrings(dependencies),
 			TriggeredBy:    dedupeStrings(triggers[name]),
 			CommandPreview: "networkctl reconfigure " + shellQuoteGraph(name),
+			Networkd:       &NetworkdOperation{Reconfigure: name},
 			Source:         source,
 		})
 		addresses = append(addresses, address)

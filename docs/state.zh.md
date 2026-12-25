@@ -67,6 +67,11 @@ systemd unit、APT source/signing key 或 nftables content 不会写入 state。
   DebianForm 无法判断这类 project 此前是否错过了内容变更；如果错过，请手动执行一次
   `docker compose up -d`。
 
+当[重建 networkd 链路](dsl-reference.zh.md#重建链路)的 apply 尚未完成时，受影响的 networkd resource 会在
+`observed` 中记录 `activation_pending`，即尚未成功的 operation 地址。该列表在文件变更前写入，每个
+operation 成功后移除对应条目。下一次 apply 会继续剩余的 operation，并且仅当某条链路的重建仍在列表中时
+才会删除该链路。
+
 ## 读取校验
 
 state 是 ownership 和远端操作目标的安全边界。不存在或内容为空的 state 文件会被视为当前 host 的

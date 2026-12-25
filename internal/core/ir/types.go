@@ -364,6 +364,7 @@ type NetworkdNamedSection struct {
 }
 
 type NetworkdActivationSpec struct {
+	Recreate    []string             `json:"recreate,omitempty"`
 	Reconfigure []string             `json:"reconfigure,omitempty"`
 	PostReload  *ScriptReferenceSpec `json:"post_reload,omitempty"`
 	Source      SourceRef            `json:"source,omitempty"`

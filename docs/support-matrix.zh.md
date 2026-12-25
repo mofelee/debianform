@@ -113,7 +113,7 @@ raw policy route/rule 生效和清理。上述 CI run 和三个 gates 保留了�
 | `systemd.timer` | Preview | 结构化 `.timer` 生成，并可管理 timer enabled/state。 | merge/graph 单测、`fleet` 示例和 `systemd-extensions` integration case。 |
 | `systemd.resolved` | Preview | 管理 `/etc/systemd/resolved.conf.d/debianform.conf` drop-in，并可管理/重启 `systemd-resolved`。 | merge/graph 单测、`fleet` 示例和 `systemd-extensions` integration case。 |
 | `systemd.journald` | Preview | 管理 `/etc/systemd/journald.conf.d/debianform.conf` drop-in，并可重载/重启 journald。 | merge/graph 单测、`fleet` 示例和 `systemd-extensions` integration case。 |
-| `systemd.networkd` | Preview | 兼容语法、任意重复通用 section、raw content/source、WireGuard peer、shared reload、interface reconfigure、按 declaration identity 的 post-reload hook 和 networkd enable。Ubuntu 仍仅限通过只读 active-Netplan preflight 的 operator-prepared native-networkd。 | generic/raw parser、graph、plan、redaction、lifecycle 测试；BIRD/WireGuard 示例；networkd integration cases。 |
+| `systemd.networkd` | Preview | 兼容语法、任意重复通用 section、raw content/source、WireGuard peer、shared reload、需显式启用的链路重建、interface reconfigure、按 declaration identity 的 post-reload hook 和 networkd enable。Ubuntu 仍仅限通过只读 active-Netplan preflight 的 operator-prepared native-networkd。 | generic/raw parser、graph、plan、redaction、lifecycle 测试；BIRD/WireGuard 示例；networkd integration cases。 |
 | `services` | Beta | systemd service enabled/state，支持 running/stopped/restarted/reloaded。 | service tests 和 integration cases。 |
 | `nftables` | Beta | `/etc/nftables.conf`、snippet file、validate/activate。 | `nftables` integration case。 |
 | `docker` | Beta | Docker Engine、daemon、users、Compose project。 | Docker graph/plan/apply tests 和 integration cases。 |
@@ -209,7 +209,7 @@ raw policy route/rule 生效和清理。上述 CI run 和三个 gates 保留了�
 | `examples/user-group.dbf.hcl` | Beta | users/groups/directories/files。 |
 | `examples/variable-secret-file.dbf.hcl` | Beta | variable + sensitive file 写入。 |
 | `examples/wireguard-networkd.dbf.hcl` | Preview | WireGuard networkd component，多 peer 和多 interface 复用，需准备本地 secrets。 |
-| `test/integration/libvirt/cases/bird-wireguard-networkd` | Preview | BIRD-owned dummy/WireGuard topology、reviewed networkd 输出、activation 去重、drift 修复、runtime 删除和脱敏。 |
+| `test/integration/libvirt/cases/bird-wireguard-networkd` | Preview | BIRD-owned dummy/WireGuard topology、reviewed networkd 输出、activation 去重、drift 修复、runtime 删除和脱敏；WireGuard 链路重建，含运行时 MTU 和 endpoint 检查、超时和重试。 |
 | `test/integration/libvirt/cases/systemd-extensions` | Preview | `service_config`、timer enable/state 和实际触发、resolved/journald drop-in、漂移修复和删除。 |
 | `test/integration/libvirt/cases/script-on-change` | Beta | component file 变更触发 script、no-op 不重复触发、配置更新再次触发。 |
 | `test/integration/libvirt/cases/component-moved` | Beta | component-prefix state 迁移、一个真实文件 update/operation、保留及移除 block 后收敛和清理。 |

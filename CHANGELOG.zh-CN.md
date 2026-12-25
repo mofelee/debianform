@@ -8,6 +8,11 @@ DebianForm 的所有重要变更都会记录在此文件中。
 
 ## 未发布
 
+- 为 `systemd.networkd` 的 netdev 新增 `activation.recreate`。netdev 内容变化时，apply 会删除列出的
+  链路，只 reload 一次 networkd，并为每条链路最多等待 30 秒，然后执行 reconfigure operation 和
+  `post_reload` script。它用于应用 networkd 不会在已有链路上更新的设置，例如 WireGuard 的 MTU 或
+  peer endpoint。重建会中断流量，因此需要显式启用，并显示在 plan 中。只接受由该 netdev 创建的链路。
+  activation 失败或超时会使 apply 失败，并由下一次 apply 继续。仅新增 `recreate` 不会产生变更。
 - 修复仅 DebianForm 地址变化时资源被误删的问题。如果同一主机上仍有声明的资源管理同一个远端对象
   （路径、软件包、用户、用户组、service unit、authorized key 等），旧 state 记录现在会被转移，
   而不是销毁远端对象。覆盖组件之间、组件与主机之间的移动，以及从 `files.file` 迁移到原生

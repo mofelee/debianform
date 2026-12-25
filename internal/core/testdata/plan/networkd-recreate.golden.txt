@@ -1,0 +1,78 @@
+Plan:
+  + host.server1.systemd.networkd.netdev["10-wg0"]
+    manage networkd netdev 10-wg0
+    source: ../testdata/fixtures/networkd-recreate.dbf.hcl:9:host.server1.systemd.networkd.netdev["10-wg0"]
+    + content
+      @@ -1,0 +1,7 @@
+      + [NetDev]
+      + Kind=wireguard
+      + MTUBytes=1380
+      + Name=wg0
+      +
+      + [WireGuard]
+      + PrivateKeyFile=/etc/wireguard/wg0.key
+    + ensure: "present"
+    + group: "root"
+    + label: "10-wg0"
+    + mode: "0644"
+    + name: "wg0"
+    + owner: "root"
+    + path: "/etc/systemd/network/10-wg0.netdev"
+    + summary
+      + summary.bytes: 98
+      + summary.sha256: "5c29ec4d7fe8cfe545e30824da455d5315e39d424426772f39ab26094b2fd7b1"
+  ! host.server1.script["refresh_routes"]
+    run networkd post-reload script refresh_routes
+    depends_on: host.server1.systemd.networkd.restart, host.server1.systemd.networkd.recreate["wg0"], host.server1.systemd.networkd.reconfigure["lan0"], host.server1.systemd.networkd.netdev["10-wg0"]
+    triggered_by: host.server1.systemd.networkd.netdev["10-wg0"]
+    command: script refresh_routes (once)
+  ! host.server1.systemd.networkd.reconfigure["lan0"]
+    reconfigure networkd interface lan0
+    depends_on: host.server1.systemd.networkd.restart, host.server1.systemd.networkd.recreate["wg0"]
+    triggered_by: host.server1.systemd.networkd.netdev["10-wg0"]
+    command: networkctl reconfigure 'lan0'
+  ! host.server1.systemd.networkd.recreate["wg0"]
+    wait up to 30s for networkd to recreate link wg0
+    depends_on: host.server1.systemd.networkd.restart
+    triggered_by: host.server1.systemd.networkd.netdev["10-wg0"]
+    command: set -eu
+tries=0
+until ip link show dev 'wg0' >/dev/null 2>&1; do
+  if [ "$tries" -ge 30 ]; then
+    echo "networkd did not recreate link "'wg0'" within 30s" >&2
+    exit 1
+  fi
+  tries=$((tries + 1))
+  sleep 1
+done
+  ! host.server1.systemd.networkd.restart
+    delete link wg0 and reload systemd-networkd to recreate it, interrupting its traffic
+    depends_on: host.server1.systemd.networkd.netdev["10-wg0"]
+    triggered_by: host.server1.systemd.networkd.netdev["10-wg0"]
+    command: set -eu
+trap '' HUP
+systemctl start systemd-networkd.service
+deleted=''
+failed=''
+for link in 'wg0'; do
+  info="$(ip -o link show dev "$link" 2>/dev/null)" || continue
+  if ip link delete dev "$link"; then
+    deleted="$deleted ${info%%:*}"
+  else
+    failed="$failed $link"
+  fi
+done
+tries=0
+for index in $deleted; do
+  while [ -e "/run/systemd/netif/links/$index" ] && [ "$tries" -lt 50 ]; do
+    tries=$((tries + 1))
+    sleep 0.1
+  done
+done
+networkctl reload
+if [ -n "$failed" ]; then
+  echo "could not delete links for recreation:$failed" >&2
+  exit 1
+fi
+
+Summary: 1 create, 0 update, 0 delete, 0 no-op, 4 operations, 0 move

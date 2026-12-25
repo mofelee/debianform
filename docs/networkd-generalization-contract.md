@@ -65,6 +65,7 @@ because networkd resources do not have a write-only content-version contract.
 
 ## Activation and identity
 
+`activation.recreate` is a list of links that the netdev itself creates; `network` resources reject it.
 `activation.reconfigure` is an ordered list of interface names.
 `activation.post_reload` accepts `script.<name>` or `global.script.<name>` with the same resolution and
 declaration-identity rules as component `files.file.on_change`. References resolve during validation.
@@ -74,16 +75,24 @@ For each apply, changed networkd resources contribute to one host activation cha
 
 1. write or remove all changed managed files;
 2. ensure `systemd-networkd.service` is running when requested;
-3. run one `networkctl reload`;
-4. remove runtime links for deleted netdev resources;
-5. run one deterministic `networkctl reconfigure <interface>` operation per affected interface;
-6. run each affected post-reload script once.
+3. delete the existing links that changed netdevs list in `recreate`;
+4. run one `networkctl reload`;
+5. remove runtime links for deleted netdev resources;
+6. wait up to 30 seconds for each recreated link to return;
+7. run one deterministic `networkctl reconfigure <interface>` operation per affected interface that was
+   not recreated;
+8. run each affected post-reload script once.
 
 Interface names are unioned and sorted. A post-reload declaration is deduplicated by declaration
 identity, not command text. Different declarations remain different operations. Reconfigure and
 post-reload operations depend on reload, and post-reload operations also depend on all affected
 reconfigure operations. No changed trigger means no activation operation. `check` remains
 observational; offline plan still shows the declared operation graph.
+
+Steps 3 to 5 are one remote command, so a lost SSH connection cannot separate a deletion from the
+reload. Only a change of the file content recreates a link. A link that does not return fails apply
+and blocks steps 7 and 8, but not the wait for other links. Unfinished operations are recorded in state and
+resumed by the next apply; see [state](state.md).
 
 The existing `networkd_netdev` and `networkd_network` resource kinds and addresses remain unchanged.
 Generic sections and raw content are content details, not state resources. Raw resources retain the

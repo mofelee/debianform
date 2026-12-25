@@ -276,7 +276,8 @@ host.server1.nftables.validate
 host.server1.nftables.activate
 host.server1.systemd.daemon_reload
 host.server1.systemd.networkd.restart
-host.server1.systemd.networkd.reconfigure["wg0"]
+host.server1.systemd.networkd.recreate["wg0"]
+host.server1.systemd.networkd.reconfigure["wg1"]
 host.server1.script["reexport_bird"]
 host.server1.services.service["myapp"].restart
 ```
