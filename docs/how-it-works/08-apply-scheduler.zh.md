@@ -91,7 +91,8 @@ lock 是 host 级别，不是资源级别。并发 apply 同一 host 会被挡�
 它处理两类地址：
 
 - graph 中仍存在的 active step/operation：交给 `ResourceGraph.ActiveWaves` 拓扑排序。
-- state orphan step：不在当前 graph 中，先放到最前面的 orphan wave。
+- state orphan step：不在当前 graph 中，先放到最前面的 orphan wave。已转移到新地址的
+  记录例外：新记录写入后，才在最后一个 wave 中 forget。
 
 这样 apply 既能删除/忘记孤儿资源，也能按当前资源图依赖执行正常变更。
 

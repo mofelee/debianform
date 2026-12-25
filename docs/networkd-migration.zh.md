@@ -34,9 +34,9 @@ address 与 provider identity 不变。apply 前应：
 ## 从 files.file 迁移到原生 networkd
 
 把 `files.file` 改为 `systemd.networkd.netdev` 或 `systemd.networkd.network` 会改变 state address
-和 provider kind。DebianForm 不会自动 adopt 旧 record；当前 `moved` block 支持 component
-instance move，不支持 leaf resource ownership 转移。由于 path ownership 必须唯一，两种声明
-也不能同时管理同一个远端 path。
+和 provider kind。两种声明使用相同 `path` 时，DebianForm 会转移 state 记录：文件和运行中的接口
+保持不变，ownership 也会保留。此过程不需要 `moved` block，`moved` 也不支持 leaf resource。由于
+path ownership 必须唯一，两种声明不能同时管理同一个远端 path。
 
 ### 交接前
 
@@ -45,16 +45,18 @@ instance move，不支持 leaf resource ownership 转移。由于 path ownership
 - 备份远端 state 文件及所有受影响 networkd 文件，并保留权限；
 - 验证本地控制台、带外控制台或第二条管理路径可用；
 - 记录当前 `networkctl status`、地址、路由和 routing daemon 状态；
-- 在交接获批前，为旧 resource 设置 `lifecycle { prevent_destroy = true }`。
+- 先为旧 resource apply `lifecycle { prevent_destroy = true }`。它不会阻止 `path` 不变的交接，
+  但如果 `path` 变化会导致旧文件被销毁，plan 会失败。
 
 Ubuntu 目标必须先完成只读 ownership preflight。active Netplan ownership 是 blocker，不能作为
 迁移输入。
 
 ### 经过审查的交接
 
-删除旧 `files.file` 声明，并用相同 `path` 添加原生 resource。plan 应显示旧 file resource 被
-destroy，新原生 resource 按 observed state 被 create 或 adopt。如果 plan 包含意外 runtime
-netdev deletion、path 变化或无关网络变更，不要 apply。
+删除旧 `files.file` 声明，并用相同 `path` 添加原生 resource。plan 应对旧 file resource 显示
+`forget`；对原生 resource，渲染字节、owner、group 和 mode 均不变时显示 `adopt`，有差异时显示
+`update`。使用 raw `content` 或 `source` 最容易保持字节一致。如果 plan 对旧 resource 显示
+`destroy`，或包含 path 变化、无关网络变更，不要 apply。
 
 通过恢复通道执行交接，然后验证：
 
@@ -67,8 +69,11 @@ ip address show
 ip route show table all
 ```
 
-交接期间可能短暂删除并重建 managed file。DebianForm 不承诺从 `files.file` 零停机迁移；
-apply 中断后必须人工恢复。
+`adopt` 只写入 state，不会重写文件，也不会 reload networkd。`update` 会替换文件并 reload
+networkd，可能影响流量，因此内容变化时 DebianForm 不承诺零停机迁移。apply 中断后请重新运行
+`dbf plan`；新记录写入前，旧记录会一直保留。
+
+交接完成后，从配置移除原生 `netdev` 还会删除对应的运行时接口，而移除 `files.file` 不会。
 
 ### 回滚
 

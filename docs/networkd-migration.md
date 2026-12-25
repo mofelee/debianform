@@ -35,9 +35,10 @@ of byte equality. Raw-to-structured changes have the same review requirement.
 ## files.file to native networkd
 
 Changing `files.file` into `systemd.networkd.netdev` or `systemd.networkd.network` changes the state
-address and provider kind. DebianForm does not automatically adopt the old record and the current
-`moved` block supports component-instance moves, not leaf-resource ownership transfer. The two
-declarations also cannot coexist at one remote path because path ownership must be unique.
+address and provider kind. When both declarations use the same `path`, DebianForm transfers the
+state record: the file and the runtime interface stay in place and the ownership is preserved. No
+`moved` block is needed, and `moved` does not support leaf resources. The two declarations cannot
+coexist at one remote path because path ownership must be unique.
 
 ### Before the handoff
 
@@ -46,7 +47,8 @@ declarations also cannot coexist at one remote path because path ownership must 
 - back up the remote state file and every affected networkd file with permissions preserved;
 - verify a local console, out-of-band console, or second management path works;
 - record current `networkctl status`, addresses, routes, and routing-daemon state;
-- use `lifecycle { prevent_destroy = true }` on the old resource until the handoff is approved.
+- apply `lifecycle { prevent_destroy = true }` to the old resource first. It does not block a handoff
+  that keeps the `path`, but it fails the plan if a changed `path` would destroy the old file.
 
 For Ubuntu, complete the read-only ownership preflight first. Active Netplan ownership is a blocker,
 not a migration input.
@@ -54,9 +56,10 @@ not a migration input.
 ### Reviewed handoff
 
 Remove the old `files.file` declaration and add the native resource with the same `path`. The plan is
-expected to show the old file resource being destroyed and the new native resource being created or
-adopted according to observed state. Do not apply if the plan includes an unexpected runtime netdev
-deletion, a path change, or unrelated network changes.
+expected to show `forget` for the old file resource and, for the native resource, `adopt` when the
+rendered bytes, owner, group, and mode are unchanged or `update` when they differ. Raw `content` or
+`source` is the simplest way to keep the bytes identical. Do not apply if the plan shows `destroy` for
+the old resource, a path change, or unrelated network changes.
 
 Run the handoff from the recovery path, then verify:
 
@@ -69,8 +72,13 @@ ip address show
 ip route show table all
 ```
 
-The transition can briefly remove and recreate a managed file. DebianForm does not claim a
-zero-downtime migration from `files.file`, and an apply interruption must be recovered manually.
+An `adopt` only writes state: the file is not rewritten and networkd is not reloaded. An `update`
+replaces the file and reloads networkd, which can affect traffic, so DebianForm does not claim a
+zero-downtime migration when the content changes. If apply is interrupted, run `dbf plan` again; the
+old record is kept until the new one is stored.
+
+After the handoff, removing a native `netdev` from configuration also deletes its runtime interface,
+which removing the `files.file` did not do.
 
 ### Rollback
 

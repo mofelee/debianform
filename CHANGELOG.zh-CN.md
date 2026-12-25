@@ -6,6 +6,14 @@ DebianForm 的所有重要变更都会记录在此文件中。
 
 公开 beta 版本线开始后，本项目遵循语义化版本控制。
 
+## 未发布
+
+- 修复仅 DebianForm 地址变化时资源被误删的问题。如果同一主机上仍有声明的资源管理同一个远端对象
+  （路径、软件包、用户、用户组、service unit、authorized key 等），旧 state 记录现在会被转移，
+  而不是销毁远端对象。覆盖组件之间、组件与主机之间的移动，以及从 `files.file` 迁移到原生
+  `systemd.networkd`。ownership 保持不变；声明为 `ensure = "absent"` 的对象仍会被删除；
+  `lifecycle.prevent_destroy` 只阻止真正会销毁对象的 plan。
+
 ## v0.11.0
 
 - 新增可配置的远端 component staging：host/profile 使用 `staging.root`，单个 instance 使用

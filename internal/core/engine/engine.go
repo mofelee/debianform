@@ -110,6 +110,10 @@ type Step struct {
 	Observed  map[string]any
 	Ownership string
 	Order     int
+
+	// successors are the desired addresses that still manage a forgotten
+	// record's remote object.
+	successors []string
 }
 
 type OperationStep struct {
@@ -173,6 +177,16 @@ func (e Engine) Plan(ctx context.Context, program *ir.Program, resourceGraph *gr
 		priorsByHost[host.Name][node.Address] = prior
 	}
 
+	transfers := newAddressTransfers()
+	for host, hostNodes := range nodesByHost {
+		transfers.resolveHost(stateByHost[host], hostNodes)
+	}
+	for _, item := range nodes {
+		if prior, ok := transfers.priors[item.node.Address]; ok {
+			priorsByHost[item.node.Host][item.node.Address] = prior
+		}
+	}
+
 	if err := e.preflightHosts(ctx, selectedHosts, parallel, nodesByHost); err != nil {
 		return Plan{}, err
 	}
@@ -191,6 +205,7 @@ func (e Engine) Plan(ctx context.Context, program *ir.Program, resourceGraph *gr
 		if providerPlan.Action == "" {
 			providerPlan.Action = ActionNoOp
 		}
+		providerPlan = transfers.applyTo(node, providerPlan)
 		if providerPlan.Summary == "" {
 			providerPlan.Summary = defaultSummary(providerPlan.Action, node.Summary)
 		}
@@ -219,7 +234,7 @@ func (e Engine) Plan(ctx context.Context, program *ir.Program, resourceGraph *gr
 		}
 	}
 
-	orphaned, err := orphanSteps(stateByHost, desired, opts)
+	orphaned, err := orphanSteps(stateByHost, desired, transfers, opts)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -391,7 +406,7 @@ func (e Engine) prepareHostStates(ctx context.Context, program *ir.Program, reso
 		}
 		st = moveResult.State
 		var dependenciesChanged bool
-		st, dependenciesChanged = reconcileStateDependencies(st, host.Name, resourceGraph)
+		st, dependenciesChanged = reconcileStateDependencies(st, host.Name, resourceGraph, transferTargets(approved))
 		write := len(moveResult.Moves) > 0 || dependenciesChanged
 		if hasHostFacts(host.Facts) {
 			facts := host.Facts
@@ -421,7 +436,19 @@ func (e Engine) prepareHostStates(ctx context.Context, program *ir.Program, reso
 	return prepared, nil
 }
 
-func reconcileStateDependencies(st corestate.State, host string, resourceGraph *graph.ResourceGraph) (corestate.State, bool) {
+// transferTargets lists addresses that this apply will add to state from an
+// existing record, so dependencies on them are not dropped as untracked.
+func transferTargets(plan Plan) map[string]bool {
+	targets := map[string]bool{}
+	for _, step := range plan.Steps {
+		for _, successor := range step.successors {
+			targets[successor] = true
+		}
+	}
+	return targets
+}
+
+func reconcileStateDependencies(st corestate.State, host string, resourceGraph *graph.ResourceGraph, incoming map[string]bool) (corestate.State, bool) {
 	changed := false
 	for _, node := range resourceGraph.Nodes {
 		if node.Host != host {
@@ -431,7 +458,7 @@ func reconcileStateDependencies(st corestate.State, host string, resourceGraph *
 		if !exists {
 			continue
 		}
-		dependsOn := trackedStateDependencies(node.DependsOn, st.Resources)
+		dependsOn := trackedStateDependencies(node.DependsOn, st.Resources, incoming)
 		if slices.Equal(resource.DependsOn, dependsOn) {
 			continue
 		}
@@ -442,10 +469,10 @@ func reconcileStateDependencies(st corestate.State, host string, resourceGraph *
 	return st, changed
 }
 
-func trackedStateDependencies(dependencies []string, resources map[string]corestate.Resource) []string {
+func trackedStateDependencies(dependencies []string, resources map[string]corestate.Resource, incoming map[string]bool) []string {
 	out := make([]string, 0, len(dependencies))
 	for _, dependency := range dependencies {
-		if _, exists := resources[dependency]; exists {
+		if _, exists := resources[dependency]; exists || incoming[dependency] {
 			out = append(out, dependency)
 		}
 	}
@@ -1148,7 +1175,7 @@ func priorResource(st corestate.State, address string) *corestate.Resource {
 	return nil
 }
 
-func orphanSteps(states map[string]corestate.State, desired map[string]graph.Node, opts Options) ([]Step, error) {
+func orphanSteps(states map[string]corestate.State, desired map[string]graph.Node, transfers addressTransfers, opts Options) ([]Step, error) {
 	var out []Step
 	for host, st := range states {
 		if opts.Host != "" && host != opts.Host {
@@ -1160,26 +1187,28 @@ func orphanSteps(states map[string]corestate.State, desired map[string]graph.Nod
 			}
 			action := ActionDestroy
 			summary := "destroy " + prior.Kind + " " + address
-			if prior.Ownership == "adopted" {
+			successors := transfers.successors[address]
+			if len(successors) > 0 {
+				action = ActionForget
+				summary = "forget " + prior.Kind + " " + address + " still managed by " + strings.Join(successors, ", ")
+			} else if prior.Ownership == "adopted" {
 				action = ActionForget
 				summary = "forget adopted " + prior.Kind + " " + address
 			} else if forgetOrphan(prior) {
 				action = ActionForget
 				summary = "forget " + prior.Kind + " " + address
-			} else if desiredStillManagesOrphan(host, prior, desired) {
-				action = ActionForget
-				summary = "forget shared " + prior.Kind + " " + address
 			}
 			if action == ActionDestroy && preventsDestroy(prior.Lifecycle) {
 				return nil, preventDestroyError(address, prior.Kind, prior.Lifecycle)
 			}
 			priorCopy := prior
 			out = append(out, Step{
-				Address: address,
-				Host:    host,
-				Action:  action,
-				Summary: summary,
-				Prior:   &priorCopy,
+				Address:    address,
+				Host:       host,
+				Action:     action,
+				Summary:    summary,
+				Prior:      &priorCopy,
+				successors: successors,
 			})
 		}
 	}
@@ -1192,33 +1221,6 @@ func forgetOrphan(prior corestate.Resource) bool {
 		prior.Kind == "system_timezone" ||
 		prior.Kind == "system_locale" ||
 		prior.Kind == "apt_source_file" && stringMapValue(prior.Desired, "on_destroy") == "keep"
-}
-
-func desiredStillManagesOrphan(host string, prior corestate.Resource, desired map[string]graph.Node) bool {
-	if prior.Kind != "directory" {
-		return false
-	}
-	for _, node := range desired {
-		if node.Host != host || node.Kind != "directory" {
-			continue
-		}
-		if sameDirectoryDesired(prior.Desired, node.Desired) {
-			return true
-		}
-	}
-	return false
-}
-
-func sameDirectoryDesired(a, b map[string]any) bool {
-	if stringMapValue(a, "path") == "" {
-		return false
-	}
-	for _, key := range []string{"path", "owner", "group", "mode", "ensure"} {
-		if stringMapValue(a, key) != stringMapValue(b, key) {
-			return false
-		}
-	}
-	return true
 }
 
 func stepByAddress(steps []Step) map[string]Step {
@@ -1577,12 +1579,28 @@ func executionWaves(resourceGraph *graph.ResourceGraph, plan Plan) ([][]executio
 	}
 
 	waves := make([][]executionItem, 0, len(scheduled)+len(orphanSteps))
+	var transferred []executionItem
 	if len(orphanSteps) > 0 {
 		orphanWaves, err := orphanExecutionWaves(orphanSteps)
 		if err != nil {
 			return nil, err
 		}
-		waves = append(waves, orphanWaves...)
+		// Records whose object is still managed are dropped only after their
+		// successors are stored, so an interrupted apply keeps the ownership.
+		for _, orphanWave := range orphanWaves {
+			wave := make([]executionItem, 0, len(orphanWave))
+			for _, item := range orphanWave {
+				if len(item.step.successors) > 0 {
+					item.dependsOn = item.step.successors
+					transferred = append(transferred, item)
+					continue
+				}
+				wave = append(wave, item)
+			}
+			if len(wave) > 0 {
+				waves = append(waves, wave)
+			}
+		}
 	}
 	for _, scheduledWave := range scheduled {
 		wave := make([]executionItem, 0, len(scheduledWave))
@@ -1609,6 +1627,9 @@ func executionWaves(resourceGraph *graph.ResourceGraph, plan Plan) ([][]executio
 			})
 		}
 		waves = append(waves, wave)
+	}
+	if len(transferred) > 0 {
+		waves = append(waves, transferred)
 	}
 	return waves, nil
 }
