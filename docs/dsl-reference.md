@@ -1434,6 +1434,21 @@ fields may read `input.<name>`, `var.<name>`, and `target` from the component
 evaluation context. A `host` or `profile` cannot declare `script`, and
 `files.file.on_change` remains component-only.
 
+A component script runs only when `files.file.on_change` or networkd
+`activation.post_reload` references it; declaring `outputs` does not trigger it.
+If no resource in a mounted component references one of its scripts, `validate`,
+`plan`, `check`, and `apply` print a warning on stderr:
+
+```text
+warning: site.dbf.hcl:2: component.example.script["never"] is never triggered
+hint: reference it from files.file.on_change or networkd activation.post_reload
+```
+
+The warning appears once per script declaration, regardless of the number of
+hosts and mounts, and does not change the exit status. A `global.script.<name>`
+reference triggers the root script, not a component script with the same name.
+Components that are not mounted and unused root scripts produce no warning.
+
 The current implementation covers DSL parsing, validation, HostSpec
 compilation, ResourceGraph/plan operation presentation, apply-time execution,
 `once` / `each` triggers, runtime trigger context, and output-file drift

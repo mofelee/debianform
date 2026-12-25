@@ -22,7 +22,8 @@ dbf validate -f base.dbf.hcl -f app.dbf.hcl
 ```
 
 命令失败时会向 stderr 输出 `dbf: ...` 错误信息，并返回非零退出码。配置中的
-deprecated component input 会输出 warning，但 warning 本身不会改变退出码。
+deprecated component input 和不会被触发的 component script 会向 stderr 输出 warning，
+但 warning 本身不会改变退出码。
 
 ## 命令总览
 

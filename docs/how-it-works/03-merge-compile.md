@@ -33,7 +33,8 @@ Important options include:
   instantiating components before facts have been discovered.
 - `ValidateRuntimeTemplates`: used by `validate` to check component templates
   without real instantiation.
-- `Warnings`: collects non-fatal warnings, such as deprecated capabilities.
+- `Warnings`: collects non-fatal warnings, such as deprecated capabilities or
+  scripts of mounted components that no resource references.
 
 These options allow the same compilation logic to serve `validate`, offline
 plan, online plan, and apply.

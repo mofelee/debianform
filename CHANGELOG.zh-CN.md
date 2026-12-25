@@ -8,6 +8,9 @@ DebianForm 的所有重要变更都会记录在此文件中。
 
 ## 未发布
 
+- 如果已挂载 component 声明的 script 没有被任何资源通过 `files.file.on_change` 或 networkd
+  `activation.post_reload` 引用，`validate`、`plan`、`check` 和 `apply` 现在会发出 warning，因为这样的
+  script 永远不会执行。warning 写入 stderr，每个 script 声明只输出一次，不改变 plan 输出和退出码。
 - component 挂载现在支持 `for_each`，可使用 map、object 或字符串 set。`inputs` 和 `staging_root` 可以使用
   `each.key` 和 `each.value`。instance 地址形如 `host.server1.components.link["a"]`，因此修改一个键不影响
   其他 instance。sensitive 或 ephemeral 键会报错；sensitive 值继续脱敏。`moved` 接受
