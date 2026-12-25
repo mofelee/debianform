@@ -6,7 +6,7 @@ DebianForm 的所有重要变更都会记录在此文件中。
 
 公开 beta 版本线开始后，本项目遵循语义化版本控制。
 
-## 未发布
+## v0.12.0
 
 - 如果已挂载 component 声明的 script 没有被任何资源通过 `files.file.on_change` 或 networkd
   `activation.post_reload` 引用，`validate`、`plan`、`check` 和 `apply` 现在会发出 warning，因为这样的
@@ -45,6 +45,9 @@ DebianForm 的所有重要变更都会记录在此文件中。
   `docker compose up -d`；`up` 失败后，下一次 apply 会重试。stopped 和 absent project 不会被启动。
   仅升级版本不会更新任何 project，但此前已错过内容变更的 project 需要手动执行一次
   `docker compose up -d`。
+- 既有配置的 resource address 不变，state schema 仍为 version 2，plan JSON 仍为
+  `debianform.plan.alpha1`，无需迁移 state。请按上文说明检查设为 `unset()` 的 input，以及此前已错过
+  内容变更的 Compose project。
 
 ## v0.11.0
 
