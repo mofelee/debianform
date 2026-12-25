@@ -36,6 +36,9 @@ func (p NativeProvider) planDockerComposeProject(ctx context.Context, node graph
 	if prior != nil && prior.DesiredDigest != "" && prior.DesiredDigest != desiredDigest {
 		observed = cloneMap(observed)
 		observed["desired_digest"] = prior.DesiredDigest
+		if digest := stringMapValue(prior.Desired, composeContentDigestField); digest != "" {
+			observed[composeContentDigestField] = digest
+		}
 		if oldProject := stringMapValue(prior.Desired, "project"); oldProject != "" && oldProject != project {
 			return ProviderPlan{Action: ActionUpdate, Summary: "replace docker compose project " + oldProject + " with " + project, Observed: observed, Ownership: ownership(prior)}, nil
 		}

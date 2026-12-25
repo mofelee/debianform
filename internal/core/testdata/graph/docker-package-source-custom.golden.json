@@ -83,6 +83,7 @@
         "path": "host.docker-custom1.docker.compose[\"app\"]"
       },
       "desired": {
+        "content_digest": "fdae9f1e3b0195d255fb72cd867b977977a0e84442998ea4a988dab3210dc14d",
         "directory": "/opt/app",
         "files": [
           "/opt/app/compose.yaml"
@@ -97,6 +98,7 @@
       "provider_type": "docker_compose_project",
       "provider_address": "docker_compose_project.docker_custom1_app",
       "provider_payload": {
+        "content_digest": "fdae9f1e3b0195d255fb72cd867b977977a0e84442998ea4a988dab3210dc14d",
         "directory": "/opt/app",
         "files": [
           "/opt/app/compose.yaml"

@@ -71,6 +71,7 @@ Plan:
     source: ../../../examples/docker-compose.dbf.hcl:12:host.compose1.docker.compose["app"]
     - containers
       - containers.total: 2
+    + content_digest: "b5900ca2dad2083e2889725e1fac8d3f97ba9d3ad2f96f9e1044b4875b8cc584"
     - desired_digest: "drifted"
     + directory: "/opt/app"
     + env_files

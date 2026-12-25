@@ -14,6 +14,11 @@ This project follows semantic versioning after the public beta line begins.
   covers moves between components, between a component and the host, and from `files.file` to native
   `systemd.networkd`. Ownership is preserved, objects declared `ensure = "absent"` are still removed,
   and `lifecycle.prevent_destroy` blocks only plans that really destroy something.
+- Fixed running Docker Compose projects not converging when only the content of their Compose file or
+  an `env_file` changed. The plan now updates the project, and apply runs `docker compose up -d` with
+  the configured `pull`, `recreate`, and `remove_orphans` options. A failed `up` is retried on the
+  next apply. Stopped and absent projects are not started. Upgrading alone updates no project, but a
+  project that missed an earlier content change must be converged once with `docker compose up -d`.
 
 ## v0.11.0
 

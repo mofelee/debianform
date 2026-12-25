@@ -69,6 +69,7 @@ Plan:
   + host.compose1.docker.compose["app"].project
     converge docker compose project app
     source: ../../../examples/docker-compose.dbf.hcl:12:host.compose1.docker.compose["app"]
+    + content_digest: "b5900ca2dad2083e2889725e1fac8d3f97ba9d3ad2f96f9e1044b4875b8cc584"
     + directory: "/opt/app"
     + env_files
       + env_files.0: "/opt/app/.env"

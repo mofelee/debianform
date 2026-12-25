@@ -59,7 +59,8 @@ Provider planning begins by reading current host state. For example:
 - Packages inspect dpkg state.
 - Services inspect enabled/running state.
 - Groups and users inspect system databases.
-- Docker Compose projects inspect Compose output or desired markers.
+- Docker Compose projects inspect Compose output and the recorded desired digest,
+  which covers the content of the Compose and env files.
 
 The provider then returns a `ProviderPlan`. Many resources ultimately follow
 the Engine `Compare` rules for desired/prior/observed digests, while file-like

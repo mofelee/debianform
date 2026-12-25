@@ -14,7 +14,7 @@ host "cihost" {
     enable = true
 
     compose "app" {
-      state     = "absent"
+      state     = "running"
       directory = "/opt/debianform-compose-app"
 
       file {
@@ -26,7 +26,9 @@ host "cihost" {
               image: busybox:1.36
               command: ["sh", "-c", "while true; do echo debianform-compose-updated; sleep 60; done"]
               labels:
-                com.example.debianform: "loop8-updated"
+                com.example.debianform: "loop8-content"
+              env_file:
+                - .env
         YAML
       }
 

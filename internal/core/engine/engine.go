@@ -153,6 +153,9 @@ func (e Engine) Plan(ctx context.Context, program *ir.Program, resourceGraph *gr
 	if err != nil {
 		return Plan{}, err
 	}
+	for host, st := range stateByHost {
+		stateByHost[host], _ = trackComposeContent(st, host, resourceGraph.Nodes, nil)
+	}
 
 	desired := map[string]graph.Node{}
 	var nodes []planRequest
@@ -194,6 +197,12 @@ func (e Engine) Plan(ctx context.Context, program *ir.Program, resourceGraph *gr
 	providerPlans, err := e.planNodes(ctx, selectedHosts, parallel, nodes, nodesByHost, priorsByHost, progress)
 	if err != nil {
 		return Plan{}, err
+	}
+
+	for host, hostNodes := range nodesByHost {
+		if err := planComposeContent(hostNodes, providerPlans, priorsByHost[host]); err != nil {
+			return Plan{}, err
+		}
 	}
 
 	changed := map[string]struct{}{}
@@ -407,7 +416,9 @@ func (e Engine) prepareHostStates(ctx context.Context, program *ir.Program, reso
 		st = moveResult.State
 		var dependenciesChanged bool
 		st, dependenciesChanged = reconcileStateDependencies(st, host.Name, resourceGraph, transferTargets(approved))
-		write := len(moveResult.Moves) > 0 || dependenciesChanged
+		var composeChanged bool
+		st, composeChanged = trackComposeContent(st, host.Name, resourceGraph.Nodes, convergingComposeProjects(approved))
+		write := len(moveResult.Moves) > 0 || dependenciesChanged || composeChanged
 		if hasHostFacts(host.Facts) {
 			facts := host.Facts
 			st.Facts = &facts

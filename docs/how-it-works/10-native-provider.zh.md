@@ -52,7 +52,7 @@ provider plan 的核心是读取当前主机状态。例如：
 - package 检查 dpkg 状态。
 - service 检查 enabled/running。
 - group/user 检查系统数据库。
-- docker compose project 检查 compose 输出或期望标记。
+- docker compose project 检查 compose 输出和已记录的期望摘要；该摘要涵盖 Compose 文件与 env 文件的内容。
 
 然后 provider 返回 `ProviderPlan`。很多资源最终遵循 engine `Compare` 的 desired/prior/observed digest
 逻辑，但 file-like 等资源会直接根据文件 sha、权限和 write-only 规则判断。
