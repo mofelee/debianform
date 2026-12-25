@@ -833,6 +833,7 @@ func TestNativeProviderComponentScriptOperationEnvironment(t *testing.T) {
 	for _, want := range []string{
 		"DBF_SCRIPT_NAME='reload'",
 		"DBF_COMPONENT_NAME='app'",
+		"DBF_COMPONENT_KEY=''",
 		"DBF_TRIGGER_ADDRESS='host.app1.components.app.files.file[\"/etc/app.conf\"]'",
 		"DBF_TRIGGER_PATH='/etc/app.conf'",
 		"DBF_TRIGGER_ADDRESSES='host.app1.components.app.files.file[\"/etc/app.conf\"]\nhost.app1.components.app.files.file[\"/etc/app.d/extra.conf\"]'",
@@ -840,6 +841,19 @@ func TestNativeProviderComponentScriptOperationEnvironment(t *testing.T) {
 	} {
 		if !strings.Contains(command, want) {
 			t.Fatalf("script environment command missing %q:\n%s", want, command)
+		}
+	}
+}
+
+func TestScriptEnvironmentForEachInstance(t *testing.T) {
+	prefix := scriptEnvironmentPrefix(&graph.ScriptPayload{
+		ComponentName:  `link["it's $(id)"]`,
+		ComponentMount: "link",
+		ComponentKey:   "it's $(id)",
+	})
+	for _, want := range []string{"DBF_COMPONENT_NAME='link' ", "DBF_COMPONENT_KEY=" + shellQuote("it's $(id)") + " "} {
+		if !strings.Contains(prefix, want) {
+			t.Fatalf("environment = %q, want %q", prefix, want)
 		}
 	}
 }

@@ -77,6 +77,75 @@ host "custom_component_mount" {
 }
 ```
 
+#### Repeated mounts with for_each
+
+`for_each` on an explicit `component` mount creates one instance per key. It is
+available only there, not on resources or shorthand mounts:
+
+<!-- dbf-test:name=component-for-each-syntax;commands=validate,plan-offline -->
+
+```hcl
+locals {
+  links = {
+    a = { port = 51820 }
+    b = { port = 51821 }
+  }
+}
+
+component "network_link" {
+  input "name" {
+    type = string
+  }
+
+  input "port" {
+    type = number
+  }
+
+  files {
+    file "config" {
+      path    = "/etc/links/${input.name}.conf"
+      content = "port=${input.port}\n"
+    }
+  }
+}
+
+host "for_each_component_mount" {
+  component "link" {
+    for_each = local.links
+    source   = component.network_link
+    inputs = {
+      name = each.key
+      port = each.value.port
+    }
+  }
+}
+```
+
+- `for_each` accepts a map, an object, or a set of strings such as
+  `toset(["a", "b"])`. A list of distinct strings also works, because locals and
+  variables hold sets as lists. For sets, `each.value` equals `each.key`.
+- `inputs` and `staging_root` can use `each.key` and `each.value`. `source` is the
+  same for all instances. `for_each` can use locals, variables, and functions, but
+  not `target` or `self`.
+- Keys must be known, non-empty, and unique, and must not contain a NUL character.
+  Sensitive or ephemeral keys are errors, including a map variable that is
+  sensitive as a whole. Values may be sensitive and stay redacted.
+- An instance is addressed by its quoted key, for example
+  `host.server1.components.link["a"]...`. Special characters in a key are escaped.
+  Instances are independent: adding, changing, or removing one key does not affect
+  the others. Mounts without `for_each` keep their addresses.
+- An empty collection creates no instances. Removed instances are destroyed like
+  any removed resource, and `prevent_destroy` still blocks that.
+- Two instances that manage the same path, package, or service are an error, as
+  for separate mounts. Include `each.key` in names and paths. Artifact components
+  have a fixed `install.path`, so a host can hold only one instance of each.
+- In a profile, a later declaration without `for_each` applies to every inherited
+  instance: it overrides inputs or removes them all. Adding or changing `for_each`
+  on an inherited mount requires `source = force(component.name)`.
+
+To convert existing mounts without remote changes, add a [`moved`](#moved) block
+for each one.
+
 #### Component mounts in profiles
 
 A `profile` accepts the same two mount forms. DebianForm applies the mounts of
@@ -186,7 +255,21 @@ host "router1" {
 replacement instance on each host whose source state is migrated. Variables,
 locals, interpolation, function calls, quoted addresses, resource leaves, and
 host-qualified or cross-host endpoints are rejected. Only
-`component.<instance>` roots are supported in this release.
+`component.<instance>` and `component.<instance>["<key>"]` roots are supported
+in this release.
+
+The second form names one instance of a [`for_each`](#repeated-mounts-with-for_each)
+mount. Use it to convert a mount, to rename a key, or to convert back:
+
+```hcl
+moved {
+  from = component.link_a
+  to   = component.link["a"]
+}
+```
+
+`component.link` without a key names only a mount without `for_each`, not all of
+its instances. To rename the label of a `for_each` mount, add one block per key.
 
 For each applicable host, DebianForm expands the declaration into a same-host
 prefix mapping. Every matching state entry keeps its suffix:
@@ -1376,7 +1459,8 @@ The script receives these environment variables:
 | Environment variable | Description |
 | --- | --- |
 | `DBF_SCRIPT_NAME` | Script name. |
-| `DBF_COMPONENT_NAME` | Component instance name; empty for a host-scoped root script. |
+| `DBF_COMPONENT_NAME` | Component instance name without a `for_each` key; empty for a host-scoped root script. |
+| `DBF_COMPONENT_KEY` | The unquoted `for_each` key; empty without `for_each`. |
 | `DBF_TRIGGER_ADDRESS` | Current triggering resource address; always one address in `each` mode. |
 | `DBF_TRIGGER_PATH` | Current triggering file path; always one path in `each` mode. |
 | `DBF_TRIGGER_ADDRESSES` | Newline-separated addresses that triggered this script in the current run. |

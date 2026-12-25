@@ -637,7 +637,11 @@ type ComponentObjectAttrSpec struct {
 }
 
 type ComponentInstanceSpec struct {
+	// Name identifies the instance in addresses. An instance created by for_each
+	// is named <mount>["<key>"], and only then are Mount and InstanceKey set.
 	Name                 string                         `json:"name"`
+	Mount                string                         `json:"mount,omitempty"`
+	InstanceKey          string                         `json:"instance_key,omitempty"`
 	Template             string                         `json:"template"`
 	InputValues          map[string]any                 `json:"input_values,omitempty"`
 	StagingRoot          string                         `json:"staging_root,omitempty"`

@@ -2716,6 +2716,7 @@ func runnableExamples() []string {
 		"examples/bird2.dbf.hcl",
 		"examples/bird-wireguard-networkd.dbf.hcl",
 		"examples/component-binary.dbf.hcl",
+		"examples/component-for-each.dbf.hcl",
 		"examples/files-plan-preview.dbf.hcl",
 		"examples/fleet.dbf.hcl",
 		"examples/mihomo.dbf.hcl",

@@ -19,6 +19,9 @@ type EvalContext struct {
 	Locals                            map[string]Value
 	Variables                         map[string]cty.Value
 	RestrictVariableDefaultReferences bool
+	// elementMarks keeps sensitive marks of locals on the elements that carry
+	// them, so that for_each can tell sensitive keys from sensitive values.
+	elementMarks bool
 }
 
 func evalValue(expr hcl.Expression, ctx EvalContext, source ir.SourceRef) (Value, error) {
@@ -169,7 +172,7 @@ func hclEvalContext(ctx EvalContext) (*hcl.EvalContext, error) {
 	if len(ctx.Locals) > 0 {
 		localValues := make(map[string]cty.Value, len(ctx.Locals))
 		for name, value := range ctx.Locals {
-			converted, err := value.ToCty()
+			converted, err := value.markedCty(ctx.elementMarks)
 			if err != nil {
 				return nil, fmt.Errorf("local.%s: %w", name, err)
 			}
@@ -328,7 +331,7 @@ func markedCtyToValue(value cty.Value, source ir.SourceRef, parentSensitive, par
 			out = append(out, converted)
 			i++
 		}
-		return Value{Kind: KindList, List: out, Source: source, Sensitive: sensitive, Ephemeral: ephemeral}, nil
+		return Value{Kind: KindList, List: out, Source: source, Sensitive: sensitive, Ephemeral: ephemeral, sensitiveByElements: sensitive && !elementsSensitive}, nil
 	case ty.IsObjectType() || ty.IsMapType():
 		out := map[string]Value{}
 		it := value.ElementIterator()
@@ -344,6 +347,7 @@ func markedCtyToValue(value cty.Value, source ir.SourceRef, parentSensitive, par
 		}
 		converted := MapValue(out, source)
 		converted.Sensitive = sensitive
+		converted.sensitiveByElements = sensitive && !elementsSensitive
 		converted.Ephemeral = ephemeral
 		return converted, nil
 	default:

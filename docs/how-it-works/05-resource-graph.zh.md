@@ -89,6 +89,7 @@ operation 不进入 state。它只在 plan 中显示，并在 apply 中按触发
 ```text
 host.<host>.<domain>.<kind>[<quoted-key>]
 host.<host>.components.<component>.<domain>.<kind>[<quoted-key>]
+host.<host>.components.<component>[<quoted-for-each-key>].<domain>.<kind>[<quoted-key>]
 ```
 
 地址要满足：

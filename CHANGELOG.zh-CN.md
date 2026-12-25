@@ -8,6 +8,12 @@ DebianForm 的所有重要变更都会记录在此文件中。
 
 ## 未发布
 
+- component 挂载现在支持 `for_each`，可使用 map、object 或字符串 set。`inputs` 和 `staging_root` 可以使用
+  `each.key` 和 `each.value`。instance 地址形如 `host.server1.components.link["a"]`，因此修改一个键不影响
+  其他 instance。sensitive 或 ephemeral 键会报错；sensitive 值继续脱敏。`moved` 接受
+  `component.link["a"]` 这样的带键 instance，已有挂载可以迁移而不产生远端变更。script 可通过新的
+  `DBF_COMPONENT_KEY` 变量读取键。其他挂载的地址不变。
+- 修复仅 component 名称变化时，`moved` 会产生多余的 update，并重启使用 `change_action` 的 service 的问题。
 - 表达式新增集合、字符串和 CIDR 函数：`merge`、`concat`、`length`、`contains`、`keys`、`values`、
   `flatten`、`distinct`、`sort`、`join`、`split`、`format`、`replace`、`trimspace`、`cidrhost`、
   `cidrnetmask` 和 `cidrsubnet`。它们也可用于 `validation` condition 和 `templatefile()` 模板；模板现在还

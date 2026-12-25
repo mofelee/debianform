@@ -94,6 +94,7 @@ DebianForm 或经过审查的手工迁移流程；遇到较新版本时，应升
 顶层 `moved` block 只改变 state key，不会重命名对应的远端对象。component-root move 会把每条
 匹配的 resource 和已持久化 script-output entry 移到 destination prefix，同时保留 address suffix。
 prefix 匹配按 address segment boundary 进行，因此 `component.old` 不会匹配 `component.oldish`。
+`component.link["a"]` 这样的端点只选择一个 `for_each` instance。
 
 迁移会完整保留 ownership、lifecycle、observed 远端字段、时间戳和 order。DebianForm 只重算
 从 graph address 派生的 metadata：desired `component`、对应 digest、匹配的 observed desired

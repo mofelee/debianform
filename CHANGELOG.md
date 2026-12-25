@@ -8,6 +8,14 @@ This project follows semantic versioning after the public beta line begins.
 
 ## Unreleased
 
+- Component mounts now support `for_each` with a map, an object, or a set of strings. `inputs` and
+  `staging_root` can use `each.key` and `each.value`. Instances have addresses such as
+  `host.server1.components.link["a"]`, so changing one key does not affect the others. Sensitive or
+  ephemeral keys are errors; sensitive values stay redacted. `moved` accepts keyed instances such as
+  `component.link["a"]`, so existing mounts can migrate without remote changes. Scripts receive the
+  key in the new `DBF_COMPONENT_KEY` variable. Addresses of other mounts do not change.
+- Fixed `moved` planning false updates, and restarting services that use `change_action`, although
+  only the component name had changed.
 - Added collection, string, and CIDR functions to expressions: `merge`, `concat`, `length`,
   `contains`, `keys`, `values`, `flatten`, `distinct`, `sort`, `join`, `split`, `format`, `replace`,
   `trimspace`, `cidrhost`, `cidrnetmask`, and `cidrsubnet`. They also work in `validation` conditions

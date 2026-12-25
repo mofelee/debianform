@@ -2216,6 +2216,7 @@ func runnableExampleFixtures() []string {
 		"../../../examples/apt-repository.dbf.hcl",
 		"../../../examples/bird2.dbf.hcl",
 		"../../../examples/component-binary.dbf.hcl",
+		"../../../examples/component-for-each.dbf.hcl",
 		"../../../examples/component-inputs.dbf.hcl",
 		"../../../examples/component-source-build.dbf.hcl",
 		"../../../examples/shared-networkd-reload.dbf.hcl",

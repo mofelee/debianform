@@ -12,7 +12,7 @@ import (
 	corestate "github.com/mofelee/debianform/internal/core/state"
 )
 
-const changeActionDigestObservedField = "change_action_digest"
+const changeActionDigestObservedField = corestate.ChangeActionDigestField
 
 func inSyncPlan(node graph.Node, prior *corestate.Resource, summary string, observed map[string]any) ProviderPlan {
 	if observed == nil {

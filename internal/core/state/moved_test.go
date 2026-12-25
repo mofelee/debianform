@@ -3,6 +3,7 @@ package state
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -233,6 +234,39 @@ func TestResolveMovesRejectsStateAndDesiredGraphConflicts(t *testing.T) {
 	}
 }
 
+func TestResolveMovesForEachInstances(t *testing.T) {
+	const root = "host.server1.components."
+	suffix := `.files.file["/etc/example"]`
+	st := Empty("server1")
+	// Only the exact instance moves: not the unkeyed mount, another key, or a key
+	// that starts with the same text.
+	for _, name := range []string{"link", `link["a"]`, `link["a\"].x"]`, `link["b"]`, "single"} {
+		st.Resources[root+name+suffix] = Resource{Host: "server1", Kind: "file", Ownership: "managed", Desired: map[string]any{"component": name}}
+	}
+	moves := []ir.MovedSpec{
+		moveSpec(root+`link["a"]`, root+`link["c.d"]`),
+		moveSpec(root+"single", root+`link["single"]`),
+	}
+	desired := map[string]bool{root + "link": true, root + `link["c.d"]`: true, root + `link["single"]`: true}
+	result, err := ResolveMoves(st, moves, desired, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for address, resource := range result.State.Resources {
+		name := strings.TrimSuffix(strings.TrimPrefix(address, root), suffix)
+		if resource.Desired["component"] != name {
+			t.Fatalf("%s: component = %v", address, resource.Desired["component"])
+		}
+		got = append(got, name)
+	}
+	slices.Sort(got)
+	want := []string{"link", `link["a\"].x"]`, `link["b"]`, `link["c.d"]`, `link["single"]`}
+	if !reflect.DeepEqual(got, want) || len(result.Moves) != 2 {
+		t.Fatalf("instances = %q, moves = %v, want %q", got, result.Moves, want)
+	}
+}
+
 func TestResolveMovesCycleDiagnosticIsDeterministic(t *testing.T) {
 	a := "host.server1.components.a"
 	b := "host.server1.components.b"
@@ -255,6 +289,9 @@ func TestResolveMovesRejectsInvalidMappingsDefensively(t *testing.T) {
 	}{
 		{name: "cross host", moves: []ir.MovedSpec{moveSpec("host.server2.components.old", newPrefix)}, want: "not a component root"},
 		{name: "leaf endpoint", moves: []ir.MovedSpec{moveSpec(oldPrefix+".files", newPrefix)}, want: "not a component root"},
+		{name: "unquoted key", moves: []ir.MovedSpec{moveSpec("host.server1.components.old[a]", newPrefix)}, want: "not a component root"},
+		{name: "empty key", moves: []ir.MovedSpec{moveSpec(`host.server1.components.old[""]`, newPrefix)}, want: "not a component root"},
+		{name: "keyed leaf", moves: []ir.MovedSpec{moveSpec(`host.server1.components.old["a"].files.file["b"]`, newPrefix)}, want: "not a component root"},
 		{name: "self", moves: []ir.MovedSpec{moveSpec(oldPrefix, oldPrefix)}, want: "cannot move to itself"},
 		{name: "duplicate source", moves: []ir.MovedSpec{moveSpec(oldPrefix, newPrefix), moveSpec(oldPrefix, otherPrefix)}, want: "declared more than once"},
 		{name: "many to one", moves: []ir.MovedSpec{moveSpec(oldPrefix, newPrefix), moveSpec(otherPrefix, newPrefix)}, want: "both target"},

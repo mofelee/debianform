@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"encoding/json"
 	pathpkg "path"
 	"sort"
 	"strings"
@@ -209,53 +208,10 @@ func (t addressTransfers) inherit(st corestate.State, node graph.Node, candidate
 	t.ownership[node.Address] = inherited
 	t.from[node.Address] = best
 	if source.Kind == node.Kind {
-		prior := rebaseTransferredResource(source, node)
+		prior, _ := corestate.RebaseDesired(source, node.Desired)
 		prior.Ownership = inherited
 		t.priors[node.Address] = &prior
 	}
-}
-
-// rebaseTransferredResource re-keys graph-derived digests when the desired
-// values differ from the old record only by the owning component.
-func rebaseTransferredResource(resource corestate.Resource, node graph.Node) corestate.Resource {
-	oldDigest := resource.DesiredDigest
-	resource.Desired = cloneMap(resource.Desired)
-	resource.Observed = cloneMap(resource.Observed)
-	resource.Lifecycle = cloneLifecycle(resource.Lifecycle)
-	resource.DependsOn = append([]string(nil), resource.DependsOn...)
-	if !sameDesiredExceptComponent(resource.Desired, node.Desired) {
-		return resource
-	}
-	resource.Desired = corestate.SanitizeDesired(node.Desired)
-	resource.DesiredDigest = corestate.DesiredDigest(node.Desired)
-	for _, key := range []string{"desired_digest", changeActionDigestObservedField} {
-		if digest, ok := resource.Observed[key].(string); ok && digest == oldDigest {
-			resource.Observed[key] = resource.DesiredDigest
-		}
-	}
-	return resource
-}
-
-func sameDesiredExceptComponent(prior, desired map[string]any) bool {
-	left, leftOK := comparableDesired(prior)
-	right, rightOK := comparableDesired(desired)
-	return leftOK && rightOK && left == right
-}
-
-// comparableDesired normalizes through JSON because values read back from state
-// no longer have the Go types, and therefore the digest, of the graph values.
-func comparableDesired(desired map[string]any) (string, bool) {
-	sanitized := corestate.SanitizeDesired(desired)
-	delete(sanitized, "component")
-	data, err := json.Marshal(sanitized)
-	if err != nil {
-		return "", false
-	}
-	var normalized any
-	if err := json.Unmarshal(data, &normalized); err != nil {
-		return "", false
-	}
-	return corestate.Digest(normalized), true
 }
 
 // applyTo adjusts a provider plan so the inherited record is persisted at the

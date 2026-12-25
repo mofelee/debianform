@@ -161,6 +161,9 @@ The graph layer uses a component prefix when generating addresses, for example:
 host.<host>.components.<instance>....
 ```
 
+An instance created by `for_each` is named `<mount>["<key>"]`, and its `mount` and
+`instance_key` fields are set as well.
+
 The component instance name is therefore part of resource-address stability.
 
 ## Design Boundaries

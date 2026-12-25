@@ -193,6 +193,7 @@ raw policy route/rule 生效和清理。上述 CI run 和三个 gates 保留了�
 | `examples/bird2.dbf.hcl` | Beta | component 展开和 service/file/package。 |
 | `examples/bird-wireguard-networkd.dbf.hcl` | Preview | 可 offline 运行的 BIRD-owned routing 示例，含 dummy loopback、两个 WireGuard link、重复 Address/Route/Peer section、reconfigure 和一个 post-reload export script。 |
 | `examples/component-binary.dbf.hcl` | Beta | binary artifact，真实 apply 前需替换 sha256。 |
+| `examples/component-for-each.dbf.hcl` | Beta | 用 `for_each` 按 map 的每个键挂载 component，并用 `moved` 迁移已有挂载。 |
 | `examples/component-source-build.dbf.hcl` | Beta | source build component。 |
 | `examples/component-inputs.dbf.hcl` | Beta | typed input、validation、sensitive。 |
 | `examples/expression-functions.dbf.hcl` | Beta | 在 locals、networkd 字段和 component input 中使用集合、字符串和 CIDR 函数。 |
@@ -215,7 +216,7 @@ raw policy route/rule 生效和清理。上述 CI run 和三个 gates 保留了�
 | `test/integration/libvirt/cases/systemd-extensions` | Preview | `service_config`、timer enable/state 和实际触发、resolved/journald drop-in、漂移修复和删除。 |
 | `test/integration/libvirt/cases/script-on-change` | Beta | component file 变更触发 script、no-op 不重复触发、配置更新再次触发。 |
 | `test/integration/libvirt/cases/component-moved` | Beta | component-prefix state 迁移、一个真实文件 update/operation、保留及移除 block 后收敛和清理。 |
-| `test/integration/libvirt/cases/component-multi-instance-names` | Beta | 同一 component 挂载两次，每个实例使用独立的 systemd unit、service、目录和文件名称；no-op 收敛和清理。 |
+| `test/integration/libvirt/cases/component-multi-instance-names` | Beta | 同一 component 挂载两次，每个实例使用独立的 systemd unit、service、目录和文件名称；迁移到 `for_each` 且无远端变更、移除一个键、no-op 收敛和清理。 |
 | `test/integration/libvirt/cases/resource-dependencies` | Beta | package 到 managed conffile 到 service 排序、no-op 收敛、keep-policy upgrade、反向删除和清理。 |
 | `test/integration/libvirt/cases/*` | Beta/Preview | Debian 12/13 amd64 各 25 个 Beta cases，Ubuntu 24.04/26.04 amd64 各 25 个 Preview cases；覆盖 platform assertion、validate、online plan、drift check、apply、JSON no-op plan、check 和 case-specific assertions。 |
 
