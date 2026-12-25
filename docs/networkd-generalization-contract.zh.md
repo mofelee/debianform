@@ -87,7 +87,7 @@ cleanup。
 ## 迁移边界
 
 把现有 native networkd resource 从兼容语法改成等价通用 section 属于原地 content update；
-apply 前必须审查字节是否一致。把 `files.file` 改成 native networkd resource 不是自动 state
-move：operator 必须备份 state 和网络文件、确认 path ownership 唯一、通过本地控制台或其他
-恢复通道执行 plan，并保留 rollback 配置。DebianForm 不会推断 ownership，也不会执行未经
+apply 前必须审查字节是否一致。把 `files.file` 改成相同 `path` 的 native networkd resource
+会转移 state 记录及其 ownership，不删除文件或运行时接口。operator 仍必须备份 state 和网络文件、确认 path ownership 唯一、通过本地控制台或其他
+恢复通道执行 plan，并保留 rollback 配置。DebianForm 不会执行未经
 审查的 runtime interface 删除。

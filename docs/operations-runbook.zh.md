@@ -296,6 +296,8 @@ dbf plan -f "$DBF_FILE" --host "$DBF_HOST"
 从配置移除资源和显式声明 absent 不是同一件事：
 
 - 从配置移除：根据 state 中的 ownership 决定 destroy 或 forget。
+- 把声明移到仍管理同一远端对象的其他地址：转移 state 记录，不删除任何对象。详见
+  [不使用 `moved` 的地址变化](state.zh.md#不使用-moved-的地址变化)。
 - `ensure = "absent"`：请求删除远端对象。
 - `lifecycle.prevent_destroy = true`：在 plan 阶段阻止 delete、destroy 和 replace。
 

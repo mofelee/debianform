@@ -140,6 +140,33 @@ former requests deletion of the remote object; the latter selects destroy or
 forget according to ownership. `lifecycle.prevent_destroy` blocks delete and
 destroy during planning.
 
+### Address Changes Without `moved`
+
+A record whose address leaves the configuration is not destroyed while another
+desired resource on the same host still manages the same remote object. Objects
+are compared by real identity: file or directory path, package, user, group,
+service unit, Compose project, group membership, or authorized key (type and
+body, not comment). Different kinds can match, for example a `files.file` and a
+native networkd resource with the same path.
+
+The plan shows `adopt` for the new address and `forget` for the old one, and the
+remote object is changed only if its desired content differs:
+
+- The new record inherits the old ownership, so a `managed` resource is still
+  destroyed when it is later removed, and an `adopted` one is still only
+  forgotten. A record that would never have been destroyed, such as an
+  `apt_source_file` with `on_destroy = "keep"`, does not give a resource of
+  another kind `managed` ownership.
+- The old record is dropped only after the new one is stored. If the new
+  resource fails to apply, the old record remains for the next attempt.
+- `lifecycle.prevent_destroy` on the old record does not block the change,
+  because nothing is destroyed. The new declaration's `lifecycle` applies from
+  then on, so repeat the block there to keep the protection.
+- A desired resource with `ensure = "absent"` does not keep the object.
+
+`moved` remains the way to rename a whole component instance, including paths
+derived from the instance name and script outputs.
+
 ## Locking
 
 When acquiring a lock, DebianForm uses a `<lock_path>.guard` file, which is not

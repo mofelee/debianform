@@ -123,7 +123,7 @@ func TestReconcileStateDependenciesOmitsUntrackedResources(t *testing.T) {
 		Address:   retained,
 		DependsOn: []string{present, absent},
 	}}}
-	got, changed := reconcileStateDependencies(st, "server1", resourceGraph)
+	got, changed := reconcileStateDependencies(st, "server1", resourceGraph, nil)
 	if !changed {
 		t.Fatal("dependency reconciliation did not report a change")
 	}

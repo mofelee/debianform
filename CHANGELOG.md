@@ -6,6 +6,15 @@ All notable changes to DebianForm will be documented in this file.
 
 This project follows semantic versioning after the public beta line begins.
 
+## Unreleased
+
+- Fixed a resource being deleted when only its DebianForm address changed. If a declared resource on
+  the same host still manages the same remote object (path, package, user, group, service unit,
+  authorized key, and so on), the old state record is now transferred instead of destroyed. This
+  covers moves between components, between a component and the host, and from `files.file` to native
+  `systemd.networkd`. Ownership is preserved, objects declared `ensure = "absent"` are still removed,
+  and `lifecycle.prevent_destroy` blocks only plans that really destroy something.
+
 ## v0.11.0
 
 - Added configurable remote component staging through host/profile `staging.root` and per-instance

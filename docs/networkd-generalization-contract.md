@@ -94,7 +94,7 @@ aggregation, and netdev runtime cleanup.
 
 Changing an existing native networkd resource from compatibility syntax to equivalent generic
 sections is an in-place content update and must be reviewed for byte equality before apply. Changing a
-`files.file` declaration into a native networkd resource is not an automatic state move: operators
-must back up state and network files, verify exclusive path ownership, plan from a local console or
-other recovery path, and retain a rollback configuration. DebianForm does not infer ownership or
+`files.file` declaration into a native networkd resource with the same `path` transfers the state
+record and its ownership without removing the file or runtime interface. Operators must still back up state and network files, verify exclusive path ownership, plan from a local console or
+other recovery path, and retain a rollback configuration. DebianForm does not
 perform an unreviewed runtime interface deletion.

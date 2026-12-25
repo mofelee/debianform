@@ -132,7 +132,9 @@ Typical cases that select `forget` include:
 
 - Prior ownership is `adopted`.
 - An `apt_source_file` has `on_destroy = keep`.
-- Another desired directory continues to manage the directory.
+- Another desired resource on the host still manages the same remote object.
+  `addressTransfers` compares real identity, such as a path or package name, and
+  hands the prior record and its ownership to the new address.
 
 If an orphan would be destroyed while lifecycle `prevent_destroy` is true,
 planning fails immediately.

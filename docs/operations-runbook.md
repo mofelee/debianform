@@ -317,6 +317,9 @@ dbf plan -f "$DBF_FILE" --host "$DBF_HOST"
 Removing a resource from configuration is not the same as declaring it absent:
 
 - Removal from configuration: state ownership determines whether the action is destroy or forget.
+- Moving a declaration to another address that manages the same remote object: the state record is
+  transferred and nothing is removed. See
+  [Address Changes Without `moved`](state.md#address-changes-without-moved).
 - `ensure = "absent"`: explicitly requests deletion of the remote object.
 - `lifecycle.prevent_destroy = true`: blocks delete, destroy, and replace during planning.
 

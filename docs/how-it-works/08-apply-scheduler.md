@@ -120,7 +120,8 @@ It handles two kinds of address:
 - Active steps and operations that remain in the graph are topologically
   sorted by `ResourceGraph.ActiveWaves`.
 - State-orphan steps, which are absent from the current graph, are placed in an
-  initial orphan wave.
+  initial orphan wave. Records transferred to a new address are forgotten in a
+  final wave instead, after the new record is stored.
 
 Apply can therefore destroy or forget orphaned resources and still execute
 normal changes in current graph-dependency order.

@@ -111,6 +111,26 @@ host 视为无 pending move。原子性以 host 为边界，因此 multi-host �
 ownership 决定 destroy 或 forget。`lifecycle.prevent_destroy` 会在 plan 阶段阻止
 delete 和 destroy。
 
+### 不使用 `moved` 的地址变化
+
+如果某条记录的地址已不在配置中，但同一主机上仍有期望资源管理同一个远端对象，则不会销毁该对象。
+比较依据是真实标识：文件或目录路径、软件包、用户、用户组、service unit、Compose project、
+组成员关系，或 authorized key（类型和内容，不含注释）。不同 kind 也可以匹配，例如路径相同的
+`files.file` 与原生 networkd resource。
+
+plan 会在新地址显示 `adopt`，在旧地址显示 `forget`；只有期望内容不同时才会修改远端对象：
+
+- 新记录继承旧的 ownership：`managed` 资源以后从配置移除时仍会销毁，`adopted` 资源仍只会
+  forget。原本就不会被销毁的记录（例如 `on_destroy = "keep"` 的 `apt_source_file`）不会让其他
+  kind 的资源获得 `managed` ownership。
+- 新记录写入后才会移除旧记录。如果新资源 apply 失败，旧记录会保留，供下次重试使用。
+- 旧记录上的 `lifecycle.prevent_destroy` 不会阻止这种变化，因为没有对象被销毁。此后以新声明的
+  `lifecycle` 为准；要继续保护，请在新声明中保留该 block。
+- `ensure = "absent"` 的期望资源不会保留该对象。
+
+重命名整个 component instance 时仍应使用 `moved`，它还会处理由 instance 名称派生的路径和
+script output。
+
 ## Locking
 
 获取锁时，DebianForm 使用不会在正常 unlock 时删除的 `<lock_path>.guard` 和 `flock`

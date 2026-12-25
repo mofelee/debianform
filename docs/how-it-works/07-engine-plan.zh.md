@@ -115,7 +115,8 @@ orphan 是 state 中存在、但当前 desired graph 中不存在的资源。`or
 
 - prior ownership 是 `adopted`。
 - `apt_source_file` 的 `on_destroy = keep`。
-- directory 已被另一个 desired directory 继续管理。
+- 同一主机上的另一个 desired resource 仍管理同一个远端对象。`addressTransfers` 比较路径、软件包名
+  等真实标识，并把 prior 记录及其 ownership 交给新地址。
 
 如果 orphan 要 destroy 且 lifecycle prevent_destroy 为 true，plan 阶段直接报错。
 
