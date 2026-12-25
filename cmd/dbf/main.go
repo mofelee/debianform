@@ -886,11 +886,17 @@ func printWarningsWithStyle(warnings []coreir.Warning, style termstyle.Options) 
 		if style.Color {
 			prefix = termstyle.Badge("WARNING", style, termstyle.Yellow, termstyle.BgYellow) + " warning:"
 		}
+		location := ""
 		if warning.Source.File != "" {
-			fmt.Fprintf(os.Stderr, "%s %s:%d:%s: %s\n", prefix, warning.Source.File, warning.Source.Line, warning.Source.Path, warning.Message)
-			continue
+			location = fmt.Sprintf("%s:%d: ", warning.Source.File, warning.Source.Line)
+			if warning.Source.Path != "" {
+				location = fmt.Sprintf("%s:%d:%s: ", warning.Source.File, warning.Source.Line, warning.Source.Path)
+			}
 		}
-		fmt.Fprintf(os.Stderr, "%s %s\n", prefix, warning.Message)
+		fmt.Fprintf(os.Stderr, "%s %s%s\n", prefix, location, warning.Message)
+		if warning.Hint != "" {
+			fmt.Fprintf(os.Stderr, "hint: %s\n", warning.Hint)
+		}
 	}
 }
 

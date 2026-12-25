@@ -26,8 +26,9 @@ dbf validate -f base.dbf.hcl -f app.dbf.hcl
 ```
 
 On failure, a `dbf: ...` error is written to stderr and the command exits
-nonzero. Deprecated component inputs produce warnings, but a warning alone does
-not change the exit status.
+nonzero. Deprecated component inputs and component scripts that are never
+triggered produce warnings on stderr, but a warning alone does not change the
+exit status.
 
 ## Command Overview
 

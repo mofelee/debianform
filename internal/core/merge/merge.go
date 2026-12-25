@@ -57,6 +57,7 @@ func CompileWithOptions(cfg *parser.Config, opts CompileOptions) (*ir.Program, e
 		Components: components,
 		Scripts:    scripts,
 	}
+	mounted := map[string]struct{}{}
 	for _, name := range names {
 		if opts.HostFilter != "" && name != opts.HostFilter {
 			continue
@@ -86,6 +87,9 @@ func CompileWithOptions(cfg *parser.Config, opts CompileOptions) (*ir.Program, e
 		mounts, err := mergeComponentMounts(host, append(declarations, host.Components), cfg.Components)
 		if err != nil {
 			return nil, err
+		}
+		for _, mount := range mounts {
+			mounted[mount.Template] = struct{}{}
 		}
 		spec, err := compiler.buildHostSpec(host, merged)
 		if err != nil {
@@ -132,6 +136,9 @@ func CompileWithOptions(cfg *parser.Config, opts CompileOptions) (*ir.Program, e
 			return nil, err
 		}
 		program.Hosts = append(program.Hosts, spec)
+	}
+	if !opts.SkipComponents {
+		compiler.warnUntriggeredScripts(mounted)
 	}
 	return program, nil
 }

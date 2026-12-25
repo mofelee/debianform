@@ -1332,6 +1332,19 @@ host "app1" {
 求值上下文里的 `input.<name>`、`var.<name>` 和 `target`。`host` / `profile` 不能声明
 `script`，`files.file.on_change` 仍只能出现在 component 内。
 
+component script 只有在被 `files.file.on_change` 或 networkd `activation.post_reload` 引用时才会执行；
+声明 `outputs` 不会触发它。如果已挂载 component 中的某个 script 没有被该 component 的任何资源引用，
+`validate`、`plan`、`check` 和 `apply` 会向 stderr 输出 warning：
+
+```text
+warning: site.dbf.hcl:2: component.example.script["never"] is never triggered
+hint: reference it from files.file.on_change or networkd activation.post_reload
+```
+
+无论有多少 host 和挂载，每个 script 声明只警告一次，退出码不变。
+`global.script.<name>` 触发的是根 script，而不是同名的 component script。
+未挂载的 component 和未使用的根 script 不会产生 warning。
+
 当前实现范围是 DSL 解析、validate、HostSpec 编译、ResourceGraph/plan operation 展示、
 apply 脚本执行、`once` / `each` 触发语义、运行时触发上下文，以及 `outputs` 文件漂移检测。
 完整脚本内容作为内部执行载荷传给 provider，不会出现在 plan text/json/html 中。

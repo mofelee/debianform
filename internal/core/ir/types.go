@@ -16,6 +16,7 @@ type ScriptDefinitionSpec struct {
 type Warning struct {
 	Source  SourceRef `json:"source,omitempty"`
 	Message string    `json:"message"`
+	Hint    string    `json:"hint,omitempty"`
 }
 
 type HostSpec struct {

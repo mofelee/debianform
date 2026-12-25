@@ -1694,6 +1694,30 @@ func parseScriptTraversal(file string, expr hcl.Expression) (ScriptReference, er
 	return ScriptReference{}, fmt.Errorf("%s:%d: script reference must be script.<name> or global.script.<name>", file, expr.Range().Start.Line)
 }
 
+// LocalScriptReferences returns the names in the component's own script scope
+// that its resources reference. References are literal traversals, so the result
+// is the same for every mount and does not need runtime facts.
+// A global.script reference always means a root script and is not included.
+func LocalScriptReferences(component Component) map[string]struct{} {
+	names := map[string]struct{}{}
+	var visit func(*hclsyntax.Body)
+	visit = func(body *hclsyntax.Body) {
+		for _, attr := range body.Attributes {
+			ref, err := parseScriptTraversal(component.Source.File, attr.Expr)
+			if err == nil && ref.Scope == ScriptReferenceAuto {
+				names[ref.Name] = struct{}{}
+			}
+		}
+		for _, block := range body.Blocks {
+			visit(block.Body)
+		}
+	}
+	if component.Body != nil {
+		visit(component.Body)
+	}
+	return names
+}
+
 func parseResourceReferenceList(file string, expr hcl.Expression, source ir.SourceRef) (Value, error) {
 	items, diags := hcl.ExprList(expr)
 	if diags.HasErrors() {

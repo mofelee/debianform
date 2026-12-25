@@ -69,3 +69,27 @@ func scriptReferenceName(ref *ir.ScriptReferenceSpec) string {
 	}
 	return ref.Name
 }
+
+// warnUntriggeredScripts reports each script of the mounted component templates
+// that no resource of its component references. Such a script never runs.
+func (c *compiler) warnUntriggeredScripts(mounted map[string]struct{}) {
+	if c.warnings == nil {
+		return
+	}
+	for _, templateName := range sortedKeys(mounted) {
+		template := c.cfg.Components[templateName]
+		referenced := parser.LocalScriptReferences(template)
+		for _, name := range sortedKeys(template.Scripts) {
+			if _, ok := referenced[name]; ok {
+				continue
+			}
+			source := template.Scripts[name].Source
+			*c.warnings = append(*c.warnings, ir.Warning{
+				// The message already contains the path.
+				Source:  ir.SourceRef{File: source.File, Line: source.Line},
+				Message: source.Path + " is never triggered",
+				Hint:    "reference it from files.file.on_change or networkd activation.post_reload",
+			})
+		}
+	}
+}

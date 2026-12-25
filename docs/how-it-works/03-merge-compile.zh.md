@@ -29,7 +29,7 @@ component 是否跳过，以及是否只验证 runtime templates。
 - `HostFacts`：在线模式发现的主机 facts，按 host name 注入。
 - `SkipComponents`：第一阶段在线编译使用，避免还没发现 facts 时实例化 component。
 - `ValidateRuntimeTemplates`：`validate` 使用，验证 component 模板但不做真实实例化。
-- `Warnings`：收集非致命告警，例如弃用能力。
+- `Warnings`：收集非致命告警，例如弃用能力，或已挂载 component 中没有被任何资源引用的 script。
 
 这些选项让同一套编译逻辑服务于 `validate`、离线 plan、在线 plan 和 apply。
 

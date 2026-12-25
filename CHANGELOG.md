@@ -8,6 +8,10 @@ This project follows semantic versioning after the public beta line begins.
 
 ## Unreleased
 
+- `validate`, `plan`, `check`, and `apply` now warn when a mounted component declares a script that no
+  resource references through `files.file.on_change` or networkd `activation.post_reload`, because
+  such a script never runs. The warning goes to stderr once per script declaration and does not
+  change plan output or exit codes.
 - Component mounts now support `for_each` with a map, an object, or a set of strings. `inputs` and
   `staging_root` can use `each.key` and `each.value`. Instances have addresses such as
   `host.server1.components.link["a"]`, so changing one key does not affect the others. Sensitive or
