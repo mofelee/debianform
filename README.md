@@ -423,6 +423,7 @@ Runnable examples covered by this README:
 - `examples/bird2.dbf.hcl`
 - `examples/bird-wireguard-networkd.dbf.hcl`
 - `examples/component-binary.dbf.hcl`
+- `examples/component-for-each.dbf.hcl`
 - `examples/debian12-amd64.dbf.hcl`
 - `examples/docker-minimal.dbf.hcl`
 - `examples/docker-official-mirror.dbf.hcl`

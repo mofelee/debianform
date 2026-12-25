@@ -83,7 +83,7 @@ func CompileWithOptions(cfg *parser.Config, opts CompileOptions) (*ir.Program, e
 			return nil, fmt.Errorf("%s:%d: host %q: %w", host.Source.File, host.Source.Line, host.Name, err)
 		}
 		asserts = append(asserts, host.Asserts...)
-		mounts, err := mergeComponentMounts(host, append(declarations, host.Components))
+		mounts, err := mergeComponentMounts(host, append(declarations, host.Components), cfg.Components)
 		if err != nil {
 			return nil, err
 		}

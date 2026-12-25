@@ -7,6 +7,7 @@ import (
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/mofelee/debianform/internal/core/ir"
+	"github.com/zclconf/go-cty/cty"
 )
 
 type Moved struct {
@@ -64,15 +65,29 @@ func parseMovedBlock(file string, block *hclsyntax.Block) (Moved, error) {
 
 func parseMovedComponentTraversal(file, endpoint string, expr hcl.Expression) (string, error) {
 	traversal, diags := hcl.AbsTraversalForExpr(expr)
-	if diags.HasErrors() || len(traversal) != 2 {
-		return "", fmt.Errorf("%s:%d: moved.%s must be a static component.<name> traversal", file, expr.Range().Start.Line, endpoint)
+	invalid := func() (string, error) {
+		return "", fmt.Errorf("%s:%d: moved.%s must be a static component.<name> traversal or component.<name>[\"<key>\"]", file, expr.Range().Start.Line, endpoint)
+	}
+	if diags.HasErrors() || len(traversal) < 2 || len(traversal) > 3 {
+		return invalid()
 	}
 	root, rootOK := traversal[0].(hcl.TraverseRoot)
 	name, nameOK := traversal[1].(hcl.TraverseAttr)
 	if !rootOK || root.Name != "component" || !nameOK || name.Name == "" {
-		return "", fmt.Errorf("%s:%d: moved.%s must be a static component.<name> traversal", file, expr.Range().Start.Line, endpoint)
+		return invalid()
 	}
-	return name.Name, nil
+	if len(traversal) == 2 {
+		return name.Name, nil
+	}
+	index, ok := traversal[2].(hcl.TraverseIndex)
+	if !ok || index.Key.Type() != cty.String {
+		return invalid()
+	}
+	key := index.Key.AsString()
+	if err := validateForEachKey(key); err != nil {
+		return "", fmt.Errorf("%s:%d: moved.%s %w", file, expr.Range().Start.Line, endpoint, err)
+	}
+	return ComponentInstanceName(name.Name, key), nil
 }
 
 func validateAndSortMoved(cfg *Config) error {

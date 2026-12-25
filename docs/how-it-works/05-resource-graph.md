@@ -103,6 +103,7 @@ Addresses generally have these forms:
 ```text
 host.<host>.<domain>.<kind>[<quoted-key>]
 host.<host>.components.<component>.<domain>.<kind>[<quoted-key>]
+host.<host>.components.<component>[<quoted-for-each-key>].<domain>.<kind>[<quoted-key>]
 ```
 
 An address must:

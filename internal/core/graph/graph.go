@@ -72,8 +72,12 @@ type OperationCompletion struct {
 }
 
 type ScriptPayload struct {
-	Name             string
-	ComponentName    string
+	Name          string
+	ComponentName string
+	// ComponentMount and ComponentKey are the component block label and the key.
+	// They are set only for instances created by for_each.
+	ComponentMount   string
+	ComponentKey     string
 	Mode             string
 	Kind             string
 	Interpreter      []string

@@ -3,6 +3,7 @@ package state
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/mofelee/debianform/internal/core/ir"
@@ -206,13 +207,28 @@ func componentFromPrefix(host, prefix string) (string, bool) {
 		return "", false
 	}
 	component := strings.TrimPrefix(prefix, root)
-	if component == "" || strings.Contains(component, ".") || strings.ContainsAny(component, "[]") {
+	mount, key, keyed := strings.Cut(component, "[")
+	if mount == "" || strings.ContainsAny(mount, ".]") {
 		return "", false
+	}
+	if keyed {
+		// An instance created by for_each is addressed as <mount>["<key>"].
+		quoted, closed := strings.CutSuffix(key, "]")
+		value, err := strconv.Unquote(quoted)
+		if !closed || err != nil || value == "" || strconv.Quote(value) != quoted {
+			return "", false
+		}
 	}
 	return component, true
 }
 
 func rebaseMovedResource(resource Resource, fromComponent, toComponent string, target MoveTarget) Resource {
+	if target.ProviderAddress != "" {
+		resource.ProviderAddress = target.ProviderAddress
+	}
+	if rebased, ok := RebaseDesired(resource, target.Desired); ok && target.Desired != nil {
+		return rebased
+	}
 	oldDigest := resource.DesiredDigest
 	resource.Desired = cloneMap(resource.Desired)
 	resource.Observed = cloneMap(resource.Observed)
@@ -228,14 +244,9 @@ func rebaseMovedResource(resource Resource, fromComponent, toComponent string, t
 			desiredChanged = true
 		}
 	}
-	if target.ProviderAddress != "" {
-		resource.ProviderAddress = target.ProviderAddress
-	}
 	if desiredChanged {
 		resource.DesiredDigest = DesiredDigest(resource.Desired)
-		if observedDigest, ok := resource.Observed["desired_digest"].(string); ok && observedDigest == oldDigest {
-			resource.Observed["desired_digest"] = resource.DesiredDigest
-		}
+		rebaseObservedDigests(resource.Observed, oldDigest, resource.DesiredDigest)
 	}
 	return resource
 }

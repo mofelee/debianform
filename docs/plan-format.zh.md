@@ -125,6 +125,9 @@ run
 要求：
 
 - `address` 使用用户可理解的稳定地址。
+  通过 `for_each` 挂载的 component，其资源地址包含带引号的键，例如
+  `host.server1.components.link["a"].files.file["/etc/a.conf"]`；此时 `diff` 中 `component` 的值为
+  `link["a"]`。没有单独的键字段。
 - `host` 是资源所属的显式逻辑 host，不需要从 `address` 反解析。
 - `provider_address` 只在 `dbf plan --debug` 时输出；普通 JSON、终端和 HTML 输出省略。
 - `source` 指向用户 DSL 的来源位置。

@@ -195,6 +195,9 @@ moved {
 }
 ```
 
+To convert a mount to `for_each`, use the keyed instance as the destination, for
+example `to = component.link["a"]`, and add one block for each mount.
+
 Use this rollout procedure:
 
 1. Rename the mounted component, add the `moved` block, and run `dbf validate`.

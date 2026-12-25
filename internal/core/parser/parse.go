@@ -197,7 +197,16 @@ type ComponentArtifactInstall struct {
 // The merge layer combines the declarations of all imported profiles and the
 // host that share an instance name.
 type ComponentInstance struct {
+	// Name is the block label. For an instance expanded from for_each it also
+	// contains the key, as returned by ComponentInstanceName.
 	Name string
+	// Mount and Key are the block label and the for_each key. They are set only
+	// for instances expanded from for_each.
+	Mount string
+	Key   string
+	// ForEach holds the expanded instances if the block declares for_each. Their
+	// inputs and staging root are then set there and not on the block itself.
+	ForEach *ComponentForEach
 	// Template is empty when the declaration only overrides an inherited mount.
 	Template string
 	// Replace is set by source = force(...) and discards the inherited mount.
@@ -1549,7 +1558,7 @@ func parseComponentInstanceBlock(file, path string, block *hclsyntax.Block, ctx 
 		return ComponentInstance{}, fmt.Errorf("%s:%d: %s does not support nested blocks", file, block.Body.Blocks[0].TypeRange.Start.Line, source.Path)
 	}
 	for attrName, attr := range block.Body.Attributes {
-		if attrName != "source" && attrName != "inputs" && attrName != "staging_root" {
+		if attrName != "source" && attrName != "inputs" && attrName != "staging_root" && attrName != "for_each" {
 			return ComponentInstance{}, fmt.Errorf("%s:%d: unsupported attribute %s.%s", file, attr.NameRange.Start.Line, source.Path, attrName)
 		}
 	}
@@ -1562,6 +1571,22 @@ func parseComponentInstanceBlock(file, path string, block *hclsyntax.Block, ctx 
 			return ComponentInstance{}, fmt.Errorf("%s:%d: %s.source = unset() removes the inherited mount and cannot be combined with other attributes", file, sourceAttr.NameRange.Start.Line, source.Path)
 		}
 	}
+	forEachAttr, ok := block.Body.Attributes["for_each"]
+	if !ok {
+		return parseComponentInstanceValues(file, block, instance, ctx)
+	}
+	forEach, err := parseComponentForEach(file, forEachAttr, block, instance, ctx)
+	if err != nil {
+		return ComponentInstance{}, err
+	}
+	instance.ForEach = forEach
+	return instance, nil
+}
+
+// parseComponentInstanceValues evaluates the attributes that can differ between
+// the instances of a for_each mount.
+func parseComponentInstanceValues(file string, block *hclsyntax.Block, instance ComponentInstance, ctx EvalContext) (ComponentInstance, error) {
+	source := instance.Source
 	if inputsAttr, ok := block.Body.Attributes["inputs"]; ok {
 		inputSource := ir.SourceRef{File: file, Line: inputsAttr.NameRange.Start.Line, Path: source.Path + ".inputs"}
 		inputValue, err := evalValue(inputsAttr.Expr, ctx, inputSource)

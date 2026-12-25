@@ -96,7 +96,7 @@ func appendNetworkdPostReloadOperations(host ir.HostSpec, groups map[string]*net
 	previous := []string{}
 	for _, key := range sortedKeys(groups) {
 		group := groups[key]
-		script, address, err := networkdPostReloadScript(host, group)
+		script, component, address, err := networkdPostReloadScript(host, group)
 		if err != nil {
 			return err
 		}
@@ -121,14 +121,16 @@ func appendNetworkdPostReloadOperations(host ir.HostSpec, groups map[string]*net
 			TriggeredBy:    dedupeStrings(group.Triggers),
 			CommandPreview: "script " + group.Name + " (once)",
 			ScriptPayload: &ScriptPayload{
-				Name:          script.Name,
-				ComponentName: group.Component,
-				Mode:          "once",
-				Kind:          scriptPayloadKind(script),
-				Interpreter:   append([]string(nil), script.Interpreter...),
-				Run:           script.Run,
-				Content:       script.Content,
-				Commands:      cloneCommandMatrix(script.Commands),
+				Name:           script.Name,
+				ComponentName:  group.Component,
+				ComponentMount: component.Mount,
+				ComponentKey:   component.InstanceKey,
+				Mode:           "once",
+				Kind:           scriptPayloadKind(script),
+				Interpreter:    append([]string(nil), script.Interpreter...),
+				Run:            script.Run,
+				Content:        script.Content,
+				Commands:       cloneCommandMatrix(script.Commands),
 			},
 			Source: script.Source,
 		})
@@ -137,13 +139,13 @@ func appendNetworkdPostReloadOperations(host ir.HostSpec, groups map[string]*net
 	return nil
 }
 
-func networkdPostReloadScript(host ir.HostSpec, group *networkdPostReloadGroup) (ir.ComponentScriptSpec, string, error) {
+func networkdPostReloadScript(host ir.HostSpec, group *networkdPostReloadGroup) (ir.ComponentScriptSpec, ir.ComponentInstanceSpec, string, error) {
 	if group.Component == "" {
 		script, ok := host.Scripts[group.Name]
 		if !ok || script.DeclarationID != group.DeclarationID {
-			return ir.ComponentScriptSpec{}, "", fmt.Errorf("host %s networkd post_reload %q has no matching declaration %q", host.Name, group.Name, group.DeclarationID)
+			return ir.ComponentScriptSpec{}, ir.ComponentInstanceSpec{}, "", fmt.Errorf("host %s networkd post_reload %q has no matching declaration %q", host.Name, group.Name, group.DeclarationID)
 		}
-		return script, fmt.Sprintf("host.%s.script[%s]", host.Name, strconv.Quote(group.Name)), nil
+		return script, ir.ComponentInstanceSpec{}, fmt.Sprintf("host.%s.script[%s]", host.Name, strconv.Quote(group.Name)), nil
 	}
 	for _, component := range host.Components {
 		if component.Name != group.Component {
@@ -154,9 +156,9 @@ func networkdPostReloadScript(host ir.HostSpec, group *networkdPostReloadGroup) 
 			break
 		}
 		address := fmt.Sprintf("host.%s.components.%s.script[%s]", host.Name, component.Name, strconv.Quote(group.Name))
-		return script, address, nil
+		return script, component, address, nil
 	}
-	return ir.ComponentScriptSpec{}, "", fmt.Errorf("host %s component %s networkd post_reload %q has no matching declaration %q", host.Name, group.Component, group.Name, group.DeclarationID)
+	return ir.ComponentScriptSpec{}, ir.ComponentInstanceSpec{}, "", fmt.Errorf("host %s component %s networkd post_reload %q has no matching declaration %q", host.Name, group.Component, group.Name, group.DeclarationID)
 }
 
 func operationIndex(operations []Operation, address string) int {

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
@@ -110,7 +111,8 @@ func scriptEnvironmentPrefix(payload *graph.ScriptPayload) string {
 	}
 	env := map[string]string{
 		"DBF_SCRIPT_NAME":       payload.Name,
-		"DBF_COMPONENT_NAME":    payload.ComponentName,
+		"DBF_COMPONENT_NAME":    cmp.Or(payload.ComponentMount, payload.ComponentName),
+		"DBF_COMPONENT_KEY":     payload.ComponentKey,
 		"DBF_TRIGGER_ADDRESS":   firstString(payload.TriggerAddresses),
 		"DBF_TRIGGER_PATH":      firstString(payload.TriggerPaths),
 		"DBF_TRIGGER_ADDRESSES": strings.Join(payload.TriggerAddresses, "\n"),
@@ -119,6 +121,7 @@ func scriptEnvironmentPrefix(payload *graph.ScriptPayload) string {
 	keys := []string{
 		"DBF_SCRIPT_NAME",
 		"DBF_COMPONENT_NAME",
+		"DBF_COMPONENT_KEY",
 		"DBF_TRIGGER_ADDRESS",
 		"DBF_TRIGGER_PATH",
 		"DBF_TRIGGER_ADDRESSES",

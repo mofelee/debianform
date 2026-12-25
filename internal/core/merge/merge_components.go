@@ -419,6 +419,8 @@ func (c *compiler) validateRuntimeComponentTemplate(instance parser.ComponentIns
 			if install != nil {
 				component := ir.ComponentInstanceSpec{
 					Name:         instance.Name,
+					Mount:        instance.Mount,
+					InstanceKey:  instance.Key,
 					Template:     template.Name,
 					InputValues:  inputJSON,
 					StagingRoot:  stagingRoot,
@@ -442,6 +444,8 @@ func (c *compiler) validateRuntimeComponentTemplate(instance parser.ComponentIns
 			if install != nil {
 				component := ir.ComponentInstanceSpec{
 					Name:         instance.Name,
+					Mount:        instance.Mount,
+					InstanceKey:  instance.Key,
 					Template:     template.Name,
 					InputValues:  inputJSON,
 					StagingRoot:  stagingRoot,
@@ -1152,10 +1156,12 @@ func inferArtifactFormat(sourceURL string) string {
 
 func (c *compiler) buildComponentSpec(instance parser.ComponentInstance, template parser.Component, ctx parser.EvalContext, raw parser.Value, rootScripts map[string]ir.ComponentScriptSpec) (ir.ComponentInstanceSpec, error) {
 	spec := ir.ComponentInstanceSpec{
-		Name:     instance.Name,
-		Template: instance.Template,
-		Source:   instance.Source,
-		Scripts:  map[string]ir.ComponentScriptSpec{},
+		Name:        instance.Name,
+		Mount:       instance.Mount,
+		InstanceKey: instance.Key,
+		Template:    instance.Template,
+		Source:      instance.Source,
+		Scripts:     map[string]ir.ComponentScriptSpec{},
 		APT: ir.APTSpec{
 			Repositories: map[string]ir.APTRepositorySpec{},
 			SourceFiles:  map[string]ir.APTSourceFileSpec{},

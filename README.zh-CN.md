@@ -417,6 +417,7 @@ Docker 官方源和跨架构 component 依赖目标 platform facts。真实主�
 - `examples/bird2.dbf.hcl`
 - `examples/bird-wireguard-networkd.dbf.hcl`
 - `examples/component-binary.dbf.hcl`
+- `examples/component-for-each.dbf.hcl`
 - `examples/debian12-amd64.dbf.hcl`
 - `examples/docker-minimal.dbf.hcl`
 - `examples/docker-official-mirror.dbf.hcl`

@@ -134,7 +134,10 @@ Meanings:
 
 Requirements:
 
-- `address` is a stable address that users can understand.
+- `address` is a stable address that users can understand. Resources of a component
+  mounted with `for_each` contain the quoted key, such as
+  `host.server1.components.link["a"].files.file["/etc/a.conf"]`. The `component`
+  value in `diff` is then `link["a"]`. There is no separate key field.
 - `host` is the explicit logical host that owns the resource; it does not need
   to be parsed from `address`.
 - `provider_address` is emitted only by `dbf plan --debug`; normal JSON,

@@ -195,6 +195,7 @@ the prior 20-case baseline. The current 25-case gate additionally requires `comp
 | `examples/bird2.dbf.hcl` | Beta | Component expansion and service/file/package. |
 | `examples/bird-wireguard-networkd.dbf.hcl` | Preview | Offline-runnable BIRD-owned routing example with dummy loopback, two WireGuard links, repeated Address/Route/Peer sections, reconfigure, and one post-reload export script. |
 | `examples/component-binary.dbf.hcl` | Beta | Binary artifact; replace SHA-256 before a real apply. |
+| `examples/component-for-each.dbf.hcl` | Beta | One component mounted per map key with `for_each`, and migration of an existing mount with `moved`. |
 | `examples/component-source-build.dbf.hcl` | Beta | Source-build component. |
 | `examples/component-inputs.dbf.hcl` | Beta | Typed inputs, validation, sensitive data. |
 | `examples/expression-functions.dbf.hcl` | Beta | Collection, string, and CIDR functions in locals, networkd fields, and component inputs. |
@@ -217,7 +218,7 @@ the prior 20-case baseline. The current 25-case gate additionally requires `comp
 | `test/integration/libvirt/cases/systemd-extensions` | Preview | `service_config`, timer enable/state and firing, resolved/journald drop-ins, drift repair, and removal. |
 | `test/integration/libvirt/cases/script-on-change` | Beta | Script on component-file change, no trigger on no-op, trigger again after configuration update. |
 | `test/integration/libvirt/cases/component-moved` | Beta | Component-prefix state migration, one real file update/operation, retained and removed block convergence, and cleanup. |
-| `test/integration/libvirt/cases/component-multi-instance-names` | Beta | Two mounts of one component with per-instance systemd unit, service, directory, and file names; no-op convergence and cleanup. |
+| `test/integration/libvirt/cases/component-multi-instance-names` | Beta | Two mounts of one component with per-instance systemd unit, service, directory, and file names; migration to `for_each` without remote changes, removal of one key, no-op convergence, and cleanup. |
 | `test/integration/libvirt/cases/resource-dependencies` | Beta | Package to managed conffile to service ordering, no-op convergence, keep-policy upgrade, reverse removal, and cleanup. |
 | `test/integration/libvirt/cases/*` | Beta/Preview | 24 Beta cases each on Debian 12/13 amd64 and 24 Preview cases each on Ubuntu 24.04/26.04 amd64, covering platform assertions, validate, online plan, drift check, apply, JSON no-op plan, check, and case-specific assertions. |
 

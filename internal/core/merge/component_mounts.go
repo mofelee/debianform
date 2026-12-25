@@ -1,6 +1,7 @@
 package merge
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -20,6 +21,9 @@ type componentMount struct {
 	origins []ir.SourceRef
 	// onHost reports whether the last declaration is in the host block.
 	onHost bool
+	// instances holds the expanded instances of a for_each mount. The mount
+	// itself is then not instantiated.
+	instances []componentMount
 	// conflict is a source mismatch that no later declaration has replaced or
 	// removed yet.
 	conflict error
@@ -27,8 +31,9 @@ type componentMount struct {
 
 // mergeComponentMounts applies component declarations block by block: imported
 // profiles in import order, depth first, and the host block last. An instance
-// keeps the position of its first declaration.
-func mergeComponentMounts(host parser.Host, blocks [][]parser.ComponentInstance) ([]componentMount, error) {
+// keeps the position of its first declaration. A for_each mount is replaced by
+// its instances in key order.
+func mergeComponentMounts(host parser.Host, blocks [][]parser.ComponentInstance, templates map[string]parser.Component) ([]componentMount, error) {
 	mounts := []componentMount{}
 	for i, block := range blocks {
 		onHost := i == len(blocks)-1
@@ -57,11 +62,10 @@ func mergeComponentMounts(host parser.Host, blocks [][]parser.ComponentInstance)
 			if index >= 0 && !instance.Replace {
 				inherited = mounts[index]
 			}
-			merged, err := inherited.overlay(instance)
+			merged, err := inherited.apply(instance, onHost)
 			if err != nil {
 				return nil, err
 			}
-			merged.onHost = onHost
 			if index < 0 {
 				mounts = append(mounts, merged)
 			} else {
@@ -69,12 +73,67 @@ func mergeComponentMounts(host parser.Host, blocks [][]parser.ComponentInstance)
 			}
 		}
 	}
+	expanded := make([]componentMount, 0, len(mounts))
 	for _, mount := range mounts {
 		if mount.conflict != nil {
 			return nil, mount.withOrigins(ir.HostSpec{Name: host.Name, Source: host.Source}, mount.conflict)
 		}
+		if mount.ForEach == nil {
+			expanded = append(expanded, mount)
+			continue
+		}
+		// Without instances, nothing else would report a wrong reference.
+		if _, ok := templates[mount.Template]; !ok {
+			return nil, mount.withOrigins(ir.HostSpec{Name: host.Name, Source: host.Source}, mountErrorf(mount.Source, "unknown component.%s", mount.Template))
+		}
+		expanded = append(expanded, mount.instances...)
 	}
-	return mounts, nil
+	return expanded, nil
+}
+
+// apply applies a later declaration to the mount and to its for_each instances.
+// A declaration without for_each applies to every inherited instance.
+func (m componentMount) apply(instance parser.ComponentInstance, onHost bool) (componentMount, error) {
+	merged, err := m.overlay(instance)
+	if err != nil {
+		return componentMount{}, err
+	}
+	merged.onHost = onHost
+
+	var declarations []parser.ComponentInstance
+	switch {
+	case instance.ForEach != nil:
+		// Profiles can import the same profile more than once, so the same
+		// declaration can be applied again.
+		if len(m.origins) > 0 && (m.ForEach == nil || m.ForEach.Source != instance.ForEach.Source) {
+			return componentMount{}, mountErrorf(instance.ForEach.Source, "for_each cannot be added to or changed on component instance %q, which is already mounted at %s; use source = force(component.%s) to replace the inherited mount", instance.Name, sourceLocation(m.templateSource), cmp.Or(instance.Template, merged.Template))
+		}
+		declarations = instance.ForEach.Instances
+	case m.ForEach != nil:
+		merged.ForEach = m.ForEach
+		for _, inherited := range m.instances {
+			declaration := instance
+			declaration.Name = inherited.Name
+			declaration.Mount = inherited.Mount
+			declaration.Key = inherited.Key
+			declarations = append(declarations, declaration)
+		}
+	}
+
+	merged.instances = make([]componentMount, 0, len(declarations))
+	for i, declaration := range declarations {
+		var inherited componentMount
+		if m.ForEach != nil {
+			inherited = m.instances[i]
+		}
+		expanded, err := inherited.overlay(declaration)
+		if err != nil {
+			return componentMount{}, err
+		}
+		expanded.onHost = onHost
+		merged.instances = append(merged.instances, expanded)
+	}
+	return merged, nil
 }
 
 // overlay applies a later declaration of the same instance. The zero mount

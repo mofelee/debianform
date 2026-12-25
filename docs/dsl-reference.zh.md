@@ -71,6 +71,66 @@ host "custom_component_mount" {
 }
 ```
 
+#### 用 for_each 重复挂载
+
+在显式 `component` 挂载中使用 `for_each`，会为每个键创建一个 instance。只有这里支持
+`for_each`，resource 和简写挂载不支持：
+
+<!-- dbf-test:name=component-for-each-syntax;commands=validate,plan-offline -->
+
+```hcl
+locals {
+  links = {
+    a = { port = 51820 }
+    b = { port = 51821 }
+  }
+}
+
+component "network_link" {
+  input "name" {
+    type = string
+  }
+
+  input "port" {
+    type = number
+  }
+
+  files {
+    file "config" {
+      path    = "/etc/links/${input.name}.conf"
+      content = "port=${input.port}\n"
+    }
+  }
+}
+
+host "for_each_component_mount" {
+  component "link" {
+    for_each = local.links
+    source   = component.network_link
+    inputs = {
+      name = each.key
+      port = each.value.port
+    }
+  }
+}
+```
+
+- `for_each` 接受 map、object，或 `toset(["a", "b"])` 这样的字符串 set。也接受元素互不重复的
+  字符串 list，因为 local 和 variable 会把 set 保存为 list。对于 set，`each.value` 等于 `each.key`。
+- `inputs` 和 `staging_root` 可以使用 `each.key` 和 `each.value`。所有 instance 的 `source` 相同。
+  `for_each` 可以使用 local、variable 和函数，但不能使用 `target` 或 `self`。
+- 键必须已知、非空且唯一，不能包含 NUL 字符。使用 sensitive 或 ephemeral 键会报错，整体为
+  sensitive 的 map variable 也不能使用。值可以是 sensitive，并会继续脱敏。
+- instance 地址包含带引号的键，例如 `host.server1.components.link["a"]...`，键中的特殊字符会转义。
+  各 instance 相互独立：增加、修改或删除一个键不影响其他 instance。不使用 `for_each` 的挂载地址不变。
+- 空集合不创建 instance。被移除的 instance 与其他被移除的资源一样销毁，`prevent_destroy` 仍会阻止销毁。
+- 两个 instance 管理相同的路径、package 或 service 时会报错，与分别挂载时相同。请在名称和路径中使用
+  `each.key`。artifact component 的 `install.path` 是固定的，因此每个 host 只能有一个这样的 instance。
+- 在 profile 中，后面不带 `for_each` 的声明作用于全部继承的 instance：覆盖它们的 input，或全部移除。
+  要在继承的挂载上增加或修改 `for_each`，必须使用 `source = force(component.name)`。
+
+要把已有挂载转换为 `for_each` 且不产生远端变更，请为每个挂载添加一个 [`moved`](#moved) block。
+
 #### 在 profile 中挂载 component
 
 `profile` 支持同样的两种挂载写法。DebianForm 先按 import 顺序应用导入 profile 的挂载（包括
@@ -173,7 +233,20 @@ host "router1" {
 
 `from` 可以引用已经不再声明的 instance；对每台需要迁移 source state 的 host，`to` 必须是
 replacement instance。变量、local、插值、函数调用、带引号的 address、resource leaf、
-host-qualified 或跨 host 端点都会被拒绝。当前版本只支持 `component.<instance>` root。
+host-qualified 或跨 host 端点都会被拒绝。当前版本只支持 `component.<instance>` 和
+`component.<instance>["<key>"]` root。
+
+第二种写法表示 [`for_each`](#用-for_each-重复挂载) 挂载的一个 instance，可用于转换挂载、重命名键或转换回来：
+
+```hcl
+moved {
+  from = component.link_a
+  to   = component.link["a"]
+}
+```
+
+不带键的 `component.link` 只表示未使用 `for_each` 的挂载，不表示它的全部 instance。要重命名 `for_each`
+挂载的 label，请为每个键添加一个 block。
 
 DebianForm 会为每台适用 host 把声明展开成同 host 的 prefix mapping，并保留每条 state key 的 suffix：
 
@@ -1280,7 +1353,8 @@ host.app1.components.app.script["reload"].trigger["host.app1.components.app.file
 | 环境变量 | 说明 |
 | --- | --- |
 | `DBF_SCRIPT_NAME` | script 名称。 |
-| `DBF_COMPONENT_NAME` | component instance 名称；host-scoped 根 script 中为空字符串。 |
+| `DBF_COMPONENT_NAME` | component instance 名称，不含 `for_each` 键；host-scoped 根 script 中为空字符串。 |
+| `DBF_COMPONENT_KEY` | 不带引号的 `for_each` 键；未使用 `for_each` 时为空字符串。 |
 | `DBF_TRIGGER_ADDRESS` | 当前触发资源地址；`each` 模式下总是单个地址。 |
 | `DBF_TRIGGER_PATH` | 当前触发文件路径；`each` 模式下总是单个路径。 |
 | `DBF_TRIGGER_ADDRESSES` | 当前 script 本轮触发地址列表，换行分隔。 |

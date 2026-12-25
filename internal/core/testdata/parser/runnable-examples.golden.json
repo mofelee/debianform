@@ -62,6 +62,23 @@
     ]
   },
   {
+    "fixture": "../../../examples/component-for-each.dbf.hcl",
+    "locals": [
+      "proxies"
+    ],
+    "components": [
+      "proxy"
+    ],
+    "hosts": [
+      {
+        "name": "server1",
+        "components": [
+          "proxy=proxy"
+        ]
+      }
+    ]
+  },
+  {
     "fixture": "../../../examples/component-inputs.dbf.hcl",
     "components": [
       "reverse_proxy"

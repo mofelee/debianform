@@ -115,6 +115,7 @@ remote objects. For a component-root move, every matching resource and persisted
 script-output entry keeps its address suffix under the destination prefix.
 Prefix matching uses address-segment boundaries; a move from `component.old`
 does not match `component.oldish`.
+An endpoint such as `component.link["a"]` selects one `for_each` instance.
 
 The resource payload is carried forward with ownership, lifecycle, observed
 remote fields, timestamps, and ordering intact. DebianForm rebases only metadata

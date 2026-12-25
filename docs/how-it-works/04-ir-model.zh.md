@@ -143,6 +143,8 @@ graph 层会用 component prefix 生成地址，例如：
 host.<host>.components.<instance>....
 ```
 
+由 `for_each` 创建的 instance 名为 `<mount>["<key>"]`，并会设置 `mount` 和 `instance_key` 字段。
+
 因此 component instance name 是资源地址稳定性的一部分。
 
 ## 设计边界

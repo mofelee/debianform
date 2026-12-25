@@ -184,6 +184,9 @@ moved {
 }
 ```
 
+把挂载转换为 `for_each` 时，以带键的 instance 作为 destination，例如 `to = component.link["a"]`，
+并为每个挂载添加一个 block。
+
 按以下流程 rollout：
 
 1. 重命名挂载的 component，加入 `moved` block，再运行 `dbf validate`。validate 只检查语法和

@@ -43,6 +43,10 @@ type Value struct {
 	Modifier          Modifier
 	Sensitive         bool
 	Ephemeral         bool
+	// sensitiveByElements reports that a collection is Sensitive only because
+	// some of its elements are. Those elements carry their own marks, and the
+	// keys are not sensitive.
+	sensitiveByElements bool
 }
 
 const SensitiveMark = "debianform:sensitive"
@@ -190,11 +194,17 @@ func (v Value) canonical() any {
 }
 
 func (v Value) ToCty() (cty.Value, error) {
-	converted, err := v.toCty()
+	return v.markedCty(false)
+}
+
+// markedCty converts the value with its marks. With elementMarks, a collection
+// that is sensitive only because of some elements is not marked as a whole.
+func (v Value) markedCty(elementMarks bool) (cty.Value, error) {
+	converted, err := v.toCty(elementMarks)
 	if err != nil {
 		return cty.NilVal, err
 	}
-	if v.Sensitive {
+	if v.Sensitive && !(elementMarks && v.sensitiveByElements) {
 		converted = converted.Mark(SensitiveMark)
 	}
 	if v.Ephemeral {
@@ -203,7 +213,7 @@ func (v Value) ToCty() (cty.Value, error) {
 	return converted, nil
 }
 
-func (v Value) toCty() (cty.Value, error) {
+func (v Value) toCty(elementMarks bool) (cty.Value, error) {
 	switch v.Kind {
 	case KindNull:
 		return cty.NullVal(cty.DynamicPseudoType), nil
@@ -219,7 +229,7 @@ func (v Value) toCty() (cty.Value, error) {
 		}
 		values := make([]cty.Value, 0, len(v.List))
 		for _, item := range v.List {
-			converted, err := item.ToCty()
+			converted, err := item.markedCty(elementMarks)
 			if err != nil {
 				return cty.NilVal, err
 			}
@@ -232,7 +242,7 @@ func (v Value) toCty() (cty.Value, error) {
 		}
 		values := make(map[string]cty.Value, len(v.Map))
 		for key, item := range v.Map {
-			converted, err := item.ToCty()
+			converted, err := item.markedCty(elementMarks)
 			if err != nil {
 				return cty.NilVal, err
 			}
