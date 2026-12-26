@@ -6,9 +6,11 @@ DebianForm 的所有重要变更都会记录在此文件中。
 
 公开 beta 版本线开始后，本项目遵循语义化版本控制。
 
-## Unreleased
+## v0.13.0
 
 - 新增 `dbf skill`，输出内嵌的 `SKILL.md`，用于向 AI coding agent 说明 DSL、CLI 工作流和安全规则。
+- 既有配置不受影响。resource address 不变，state schema 仍为 version 2，plan JSON 仍为
+  `debianform.plan.alpha1`，无需迁移。
 
 ## v0.12.0
 
