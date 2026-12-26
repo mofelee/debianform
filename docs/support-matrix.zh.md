@@ -81,6 +81,7 @@ raw policy route/rule 生效和清理。上述 CI run 和三个 gates 保留了�
 | `dbf component inspect` | Beta | component input API JSON 输出覆盖。 |
 | `dbf variable inspect` | Beta | variable API JSON 输出覆盖。 |
 | `dbf version` / `--version` | Beta | release metadata 和 CLI 单测覆盖。 |
+| `dbf skill` | Beta | 内嵌 agent skill；输出和 HCL 示例由 CLI 单测覆盖。 |
 
 ## 顶层配置 Block
 

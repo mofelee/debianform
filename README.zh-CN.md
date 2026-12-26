@@ -212,6 +212,10 @@ dbf fmt
 # 查看 component/variable 公开输入
 dbf component inspect component_name
 dbf variable inspect
+
+# 为 Claude Code 安装 agent skill
+mkdir -p ~/.claude/skills/debianform
+dbf skill > ~/.claude/skills/debianform/SKILL.md
 ```
 
 不加 `-f` 时，`dbf` 会读取当前工作目录，也就是你运行命令的这个目录下所有

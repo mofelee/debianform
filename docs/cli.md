@@ -43,6 +43,7 @@ dbf component inspect [-f path ...] component_name
 dbf version
 dbf --version
 dbf -version
+dbf skill
 dbf help
 ```
 
@@ -451,6 +452,27 @@ Example:
 ```text
 dbf dev
 ```
+
+## skill
+
+Print the DebianForm agent skill, a `SKILL.md` document that teaches AI coding agents the DSL, the
+`dbf` workflow, and its safety rules. It is embedded in the binary and needs no configuration or
+network access.
+
+An agent can run the command and read the output directly:
+
+```bash
+dbf skill
+```
+
+To let the agent load it automatically, save it in the agent's skill directory; for Claude Code:
+
+```bash
+mkdir -p ~/.claude/skills/debianform
+dbf skill > ~/.claude/skills/debianform/SKILL.md
+```
+
+Run the command again after upgrading `dbf` to refresh the installed copy.
 
 ## help
 

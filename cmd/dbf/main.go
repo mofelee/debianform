@@ -23,6 +23,7 @@ import (
 	coreparser "github.com/mofelee/debianform/internal/core/parser"
 	coreplan "github.com/mofelee/debianform/internal/core/plan"
 	"github.com/mofelee/debianform/internal/core/termstyle"
+	"github.com/mofelee/debianform/internal/skill"
 	"github.com/mofelee/debianform/internal/version"
 )
 
@@ -58,6 +59,8 @@ func run(args []string) error {
 	case "version", "--version", "-version":
 		printVersion(cmd == "version")
 		return nil
+	case "skill":
+		return runSkill(args[1:])
 	case "fmt":
 		return runFmt(args[1:])
 	case "component":
@@ -254,6 +257,19 @@ func printVersion(detailed bool) {
 	fmt.Printf("built: %s\n", info.Date)
 	fmt.Printf("go: %s\n", info.GoVersion)
 	fmt.Printf("platform: %s\n", info.Platform)
+}
+
+func runSkill(args []string) error {
+	fs := flag.NewFlagSet("skill", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if len(fs.Args()) != 0 {
+		return fmt.Errorf("skill does not accept positional arguments")
+	}
+	_, err := io.WriteString(os.Stdout, skill.Content())
+	return err
 }
 
 func runFmt(args []string) error {
@@ -1126,9 +1142,12 @@ Usage:
   dbf component inspect [-f path ...] name
   dbf fmt      [-f path ...]
   dbf version
+  dbf skill
 
 By default dbf loads all *.dbf.hcl files in the current directory, sorted by name.
-Use -f path one or more times to load files or top-level *.dbf.hcl files from directories.`)
+Use -f path one or more times to load files or top-level *.dbf.hcl files from directories.
+
+Coding agents: run "dbf skill" first. It prints the DSL reference, workflow, and safety rules as Markdown.`)
 }
 
 func writePlanHTML(path string, doc coreplan.Document) error {

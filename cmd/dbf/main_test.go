@@ -14,6 +14,7 @@ import (
 	coreir "github.com/mofelee/debianform/internal/core/ir"
 	"github.com/mofelee/debianform/internal/core/termstyle"
 	"github.com/mofelee/debianform/internal/core/testassert"
+	"github.com/mofelee/debianform/internal/skill"
 )
 
 func TestConfigFilesLoadsAllDBFHCLInCurrentDirectory(t *testing.T) {
@@ -212,6 +213,41 @@ func TestVersionFlag(t *testing.T) {
 	}
 }
 
+func TestSkillCommandPrintsAgentSkill(t *testing.T) {
+	output := captureStdout(t, func() {
+		if err := run([]string{"skill"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if output != skill.Content() {
+		t.Fatal("skill output differs from the embedded skill")
+	}
+	if err := run([]string{"skill", "extra"}); err == nil || !strings.Contains(err.Error(), "does not accept positional arguments") {
+		t.Fatalf("skill extra error = %v", err)
+	}
+
+	frontmatter, _, ok := strings.Cut(strings.TrimPrefix(skill.Content(), "---\n"), "\n---\n")
+	if !strings.HasPrefix(skill.Content(), "---\n") || !ok {
+		t.Fatal("skill must start with YAML frontmatter")
+	}
+	for _, field := range []string{"name: debianform\n", "description: "} {
+		if !strings.Contains(frontmatter, field) {
+			t.Fatalf("skill frontmatter does not contain %q:\n%s", field, frontmatter)
+		}
+	}
+}
+
+func TestSkillHCLExamplesAreRunnable(t *testing.T) {
+	t.Setenv("DBF_VAR_app_token", "not-a-real-token")
+	blocks := hclCodeBlocksFromFile(t, "../../internal/skill/SKILL.md")
+	if len(blocks) == 0 {
+		t.Fatal("skill has no hcl examples")
+	}
+	for _, block := range blocks {
+		runDocConfigLocalChecks(t, block, true)
+	}
+}
+
 func TestHelpDocumentsImplementedFlags(t *testing.T) {
 	for _, command := range [][]string{{"help"}, {"--help"}, {"-h"}} {
 		command := command
@@ -226,6 +262,7 @@ func TestHelpDocumentsImplementedFlags(t *testing.T) {
 				"dbf plan     [-f path ...] [-var name=value] [-var-file path] [--host name] [--format text|json] [--html file] [--debug] [--color auto|always|never] [--offline]",
 				"dbf apply    [-f path ...] [-var name=value] [-var-file path] [--host name] [--color auto|always|never] [--parallel n] [--lock-timeout duration] [--auto-approve] [--debug]",
 				"dbf check    [-f path ...] [-var name=value] [-var-file path] [--host name] [--color auto|always|never] [--lock-timeout duration]",
+				"dbf skill",
 			} {
 				if !strings.Contains(output, want) {
 					t.Fatalf("help output does not contain %q:\n%s", want, output)
@@ -2429,6 +2466,7 @@ content = "fmt"
 		{name: "version", args: []string{"version"}},
 		{name: "version-flag", args: []string{"--version"}},
 		{name: "version-short-flag", args: []string{"-version"}},
+		{name: "skill", args: []string{"skill"}},
 		{name: "help", args: []string{"help"}},
 		{name: "help-flag", args: []string{"--help"}},
 		{name: "help-short-flag", args: []string{"-h"}},

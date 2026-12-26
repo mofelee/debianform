@@ -2,8 +2,9 @@
 
 # 文档本地化政策
 
-DebianForm 所有维护中的 Markdown 文档都必须同时提供英文和简体中文版本。唯一例外是
-`AGENTS.md`，因为它是仓库操作元数据，不属于产品、用户或维护者文档。
+DebianForm 所有维护中的 Markdown 文档都必须同时提供英文和简体中文版本。例外只有两个：
+`AGENTS.md` 是仓库操作元数据；`internal/skill/SKILL.md` 是嵌入 CLI 的英文 agent skill，由
+`dbf skill` 原样输出。
 
 ## 文件命名
 

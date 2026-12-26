@@ -38,6 +38,7 @@ dbf component inspect [-f path ...] component_name
 dbf version
 dbf --version
 dbf -version
+dbf skill
 dbf help
 ```
 
@@ -413,6 +414,26 @@ dbf -version
 ```text
 dbf dev
 ```
+
+## skill
+
+输出 DebianForm 的 agent skill，即一份 `SKILL.md` 文档，用于向 AI coding agent 说明 DSL、`dbf`
+工作流和安全规则。它嵌入在二进制中，不需要配置文件或网络访问。
+
+Agent 可以直接运行该命令并读取输出：
+
+```bash
+dbf skill
+```
+
+如需让 agent 自动加载，请将其保存到 agent 的 skill 目录；以 Claude Code 为例：
+
+```bash
+mkdir -p ~/.claude/skills/debianform
+dbf skill > ~/.claude/skills/debianform/SKILL.md
+```
+
+升级 `dbf` 后重新运行该命令，即可更新已安装的副本。
 
 ## help
 

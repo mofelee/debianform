@@ -6,6 +6,11 @@ All notable changes to DebianForm will be documented in this file.
 
 This project follows semantic versioning after the public beta line begins.
 
+## Unreleased
+
+- Added `dbf skill`, which prints an embedded `SKILL.md` that teaches AI coding agents the DSL, the
+  CLI workflow, and its safety rules.
+
 ## v0.12.0
 
 - `validate`, `plan`, `check`, and `apply` now warn when a mounted component declares a script that no

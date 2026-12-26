@@ -11,7 +11,7 @@ from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parent.parent
-EXCLUDED = {Path("AGENTS.md")}
+EXCLUDED = {Path("AGENTS.md"), Path("internal/skill/SKILL.md")}
 CHINESE_SUFFIXES = (".zh.md", ".zh-CN.md")
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+")

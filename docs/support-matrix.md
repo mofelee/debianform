@@ -83,6 +83,7 @@ the prior 20-case baseline. The current 25-case gate additionally requires `comp
 | `dbf component inspect` | Beta | Component-input API JSON output. |
 | `dbf variable inspect` | Beta | Variable API JSON output. |
 | `dbf version` / `--version` | Beta | Release metadata and CLI unit tests. |
+| `dbf skill` | Beta | Embedded agent skill; output and HCL examples covered by CLI unit tests. |
 
 ## Top-Level Configuration Blocks
 

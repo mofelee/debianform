@@ -3,8 +3,9 @@
 # Documentation Localization Policy
 
 Every maintained DebianForm Markdown document must be available in English and Simplified Chinese.
-`AGENTS.md` is the only exception because it is repository-operational metadata rather than product,
-user, or maintainer documentation.
+The only exceptions are `AGENTS.md`, which is repository-operational metadata, and
+`internal/skill/SKILL.md`, which is the English agent skill embedded in the CLI and printed verbatim by
+`dbf skill`.
 
 ## File Naming
 

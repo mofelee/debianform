@@ -216,6 +216,10 @@ dbf fmt
 # Inspect public component and variable inputs
 dbf component inspect component_name
 dbf variable inspect
+
+# Install the agent skill for Claude Code
+mkdir -p ~/.claude/skills/debianform
+dbf skill > ~/.claude/skills/debianform/SKILL.md
 ```
 
 Without `-f`, `dbf` reads all `*.dbf.hcl` files in the current working directory and sorts them by
