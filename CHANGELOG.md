@@ -6,10 +6,12 @@ All notable changes to DebianForm will be documented in this file.
 
 This project follows semantic versioning after the public beta line begins.
 
-## Unreleased
+## v0.13.0
 
 - Added `dbf skill`, which prints an embedded `SKILL.md` that teaches AI coding agents the DSL, the
   CLI workflow, and its safety rules.
+- Existing configurations are unaffected. Resource addresses do not change, state schema remains version 2,
+  and plan JSON remains `debianform.plan.alpha1`. No migration is needed.
 
 ## v0.12.0
 
